@@ -16,11 +16,11 @@ class GoogleApi {
   Never _fail(String what, http.Response r) =>
       throw Exception('$what failed (${r.statusCode}): ${r.body}');
 
-  /// Active categories from the ledger's Categories tab.
+  /// Active categories from the Receipt Expenses sheet's Categories tab.
   Future<List<String>> readCategories() async {
     final uri = Uri.parse(
       'https://sheets.googleapis.com/v4/spreadsheets/'
-      '${AppConfig.ledgerSpreadsheetId}/values/${Uri.encodeComponent('Categories!A2:B')}',
+      '${AppConfig.expensesSpreadsheetId}/values/${Uri.encodeComponent('Categories!A2:B')}',
     );
     final r = await http.get(uri, headers: await _headers());
     if (r.statusCode != 200) _fail('Reading categories', r);

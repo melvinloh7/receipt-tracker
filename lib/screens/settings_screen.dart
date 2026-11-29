@@ -150,7 +150,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         await api.driveWriteCheck();
         return 'Created and removed a test file';
       }),
-      _Check('Ledger: read categories', (_) async {
+      _Check('Expenses sheet: read categories', (_) async {
         final cats = await api.readCategories();
         return '${cats.length} categories: ${cats.take(4).join(', ')}…';
       }),
@@ -222,8 +222,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(n == 0
-            ? 'Nothing to restore: everything in the ledger is already on this phone.'
-            : 'Restored $n transaction${n == 1 ? '' : 's'} from the ledger.'),
+            ? 'Nothing to restore: everything in the expenses sheet is already on this phone.'
+            : 'Restored $n transaction${n == 1 ? '' : 's'} from the expenses sheet.'),
       ));
     } catch (e) {
       if (!mounted) return;
@@ -363,11 +363,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: 12),
           const Divider(height: 40),
-          Text('Ledger', style: Theme.of(context).textTheme.titleMedium),
+          Text('Expenses sheet', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 4),
           Text(
-            'Every transaction is copied to the Expenses tab of your Life Dashboard ledger '
-            'a few seconds after it changes. That copy is your backup.',
+            'Every transaction is copied to the "Receipt Expenses" Google Sheet '
+            '(Life Dashboard / Receipts folder) a few seconds after it changes. '
+            'Categories are edited there too. That sheet is your backup.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 12),

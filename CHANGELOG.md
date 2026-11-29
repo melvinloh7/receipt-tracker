@@ -7,6 +7,12 @@ current app; your data stays.
 Builds not listed (3–6, 13, 15, 17, 19) were repeat or failed builds with no
 changes of their own.
 
+## Build 29 · 29 Nov 2026
+- Transactions and categories now live in their own Google Sheet,
+  "Receipt Expenses", in the Life Dashboard / Receipts folder, instead of tabs
+  in the Life Dashboard ledger. Your existing rows were copied over.
+- Names typed in the Who field use your saved spelling ("des" becomes "Des").
+
 ## Build 28 · 26 Nov 2026
 - New default AI model: gemini-3.5-flash-lite (fast, rarely busy).
 - Backups are now a list, tried in order once each if the main model is busy:

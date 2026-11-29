@@ -66,7 +66,7 @@ class Db {
             sync_state TEXT NOT NULL DEFAULT 'pending'
           )
         ''');
-        // Receipts deleted on the phone, still to be removed from the ledger.
+        // Receipts deleted on the phone, still to be removed from the expenses sheet.
         await db.execute('CREATE TABLE deletions (id TEXT PRIMARY KEY)');
       },
     );
@@ -84,7 +84,7 @@ class Db {
     _changed();
   }
 
-  /// Adds a receipt restored from the ledger (already in sync).
+  /// Adds a receipt restored from the expenses sheet (already in sync).
   Future<void> insertRestored(Expense e) async {
     await (await _database).insert(
       'expenses',

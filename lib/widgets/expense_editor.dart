@@ -273,7 +273,15 @@ class _ExpenseEditorState extends State<ExpenseEditor> {
           textCapitalization: TextCapitalization.words,
           decoration: deco('Who', ExpenseDraft.fieldWho, hint: 'Self, Des'),
           onChanged: (v) {
-            final names = v.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+            final names = v
+                .split(',')
+                .map((s) => s.trim())
+                .where((s) => s.isNotEmpty)
+                .map((s) => widget.people.firstWhere(
+                      (p) => p.toLowerCase() == s.toLowerCase(),
+                      orElse: () => s.toLowerCase() == 'self' ? 'Self' : s,
+                    ))
+                .toList();
             d.who = names.isEmpty ? ['Self'] : names;
             // Typing new names resets a custom split to even (custom splits come in Phase 3).
             d.customSplit = null;

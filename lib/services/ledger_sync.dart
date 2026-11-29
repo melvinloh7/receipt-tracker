@@ -10,7 +10,7 @@ import '../data/expense.dart';
 import 'background.dart';
 import 'google_auth.dart';
 
-/// Copies transactions to the ledger's Expenses tab (one row per receipt,
+/// Copies transactions to the Expenses tab of the Receipt Expenses sheet (one row per receipt,
 /// matched by ID), and can restore them from there onto a new phone.
 class LedgerSync {
   LedgerSync._();
@@ -40,7 +40,7 @@ class LedgerSync {
   }
 
   static String get _base =>
-      'https://sheets.googleapis.com/v4/spreadsheets/${AppConfig.ledgerSpreadsheetId}';
+      'https://sheets.googleapis.com/v4/spreadsheets/${AppConfig.expensesSpreadsheetId}';
 
   static Future<Map<String, String>> _headers({bool json = false}) async {
     final h = Map<String, String>.from(await GoogleAuth.instance.headers());
@@ -128,7 +128,7 @@ class LedgerSync {
       final deletions = await Db.instance.pendingDeletions();
       if (pending.isEmpty && deletions.isEmpty) return;
       await Background.run<void>(
-        title: 'Updating the ledger',
+        title: 'Updating the expenses sheet',
         notifyWhenDone: false,
         job: (report) async {
           report('${pending.length + deletions.length} change(s)');
@@ -151,7 +151,7 @@ class LedgerSync {
               headers: await _headers(json: true),
               body: jsonEncode({'valueInputOption': 'RAW', 'data': updates}),
             );
-            if (r.statusCode != 200) _fail('Updating the ledger', r);
+            if (r.statusCode != 200) _fail('Updating the expenses sheet', r);
           }
           if (appends.isNotEmpty) {
             final r = await http.post(
@@ -190,11 +190,11 @@ class LedgerSync {
                 ],
               }),
             );
-            if (r.statusCode != 200) _fail('Removing deleted receipts from the ledger', r);
+            if (r.statusCode != 200) _fail('Removing deleted receipts from the expenses sheet', r);
           }
           await Db.instance.clearDeletions(deletions);
         },
-        summary: (_) => ('Ledger updated', ''),
+        summary: (_) => ('Expenses sheet updated', ''),
       );
     } catch (_) {
       // Stays pending; the next change or app start tries again.
@@ -204,7 +204,7 @@ class LedgerSync {
     }
   }
 
-  /// Copies receipts from the ledger that aren't on this phone (e.g. after
+  /// Copies receipts from the expenses sheet that aren't on this phone (e.g. after
   /// switching phones). Photos stay in Drive and load when you open a receipt.
   /// Returns how many were added.
   static Future<int> restore() async {

@@ -89,7 +89,7 @@ class _ChatScreenState extends State<ChatScreen> {
         _people = people;
       });
     }
-    // Refresh from the ledger quietly; keep the cached list if offline.
+    // Refresh from the expenses sheet quietly; keep the cached list if offline.
     try {
       final fresh = await GoogleApi().readCategories();
       if (fresh.isNotEmpty) {
