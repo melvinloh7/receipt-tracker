@@ -165,7 +165,9 @@ class _ChatScreenState extends State<ChatScreen> {
           if (a != null) _session.saveEdits(a);
         }
       },
-      child: Scaffold(
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light, // over the camera strip
+        child: Scaffold(
         backgroundColor: c.bg,
         resizeToAvoidBottomInset: true,
         body: Column(children: [
@@ -198,6 +200,7 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
           _composer(active),
         ]),
+      ),
       ),
     );
   }

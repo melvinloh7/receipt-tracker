@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../services/camera_service.dart';
 import '../services/chat_session.dart';
@@ -78,7 +79,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final onCamera = _tab == 0;
-    return Scaffold(
+    final darkTheme = Theme.of(context).brightness == Brightness.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: onCamera || darkTheme ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: Scaffold(
       backgroundColor: onCamera ? AppColors.cameraBg : AppColors.of(context).bg,
       body: IndexedStack(
         index: _tab,
@@ -88,6 +92,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         ],
       ),
       bottomNavigationBar: _TabBar(tab: _tab, onTap: _go, dark: onCamera),
+    ),
     );
   }
 }

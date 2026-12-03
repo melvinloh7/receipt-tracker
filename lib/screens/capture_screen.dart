@@ -111,7 +111,8 @@ class _CaptureScreenState extends State<CaptureScreen> {
     final ox = (dw - _viewfinder.width) / 2, oy = (dh - _viewfinder.height) / 2;
     // A little extra margin, so a receipt touching the frame isn't clipped.
     final g = _guide.inflate(12);
-    return CropFraction((g.left + ox) / dw, (g.top + oy) / dh, g.width / dw, g.height / dh);
+    return CropFraction((g.left + ox) / dw, (g.top + oy) / dh, g.width / dw, g.height / dh,
+        previewAspect: pw / ph);
   }
 
   Future<void> _snap() async {

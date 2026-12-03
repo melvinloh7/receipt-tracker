@@ -50,8 +50,13 @@ class CompressedReceipt {
 /// The part of a photo to keep, as fractions of its width and height
 /// (the camera's frame guide). Applied before shrinking.
 class CropFraction {
-  const CropFraction(this.left, this.top, this.width, this.height);
+  const CropFraction(this.left, this.top, this.width, this.height, {this.previewAspect});
   final double left, top, width, height;
+
+  /// Width ÷ height of the preview the fractions were measured on. The full
+  /// photo can be a different shape (e.g. 4:3 photo, 16:9 preview); the
+  /// preview is then a centred cut of it.
+  final double? previewAspect;
 }
 
 /// Shrinks a scanned receipt; runs off the main thread so the screen stays smooth.
@@ -68,10 +73,23 @@ Future<CompressedReceipt> compressReceipt(String path, CompressionSettings s, {C
     if (decoded == null) throw Exception('Could not read the scanned image.');
     var image = img.bakeOrientation(decoded);
     if (crop != null) {
-      final x = (crop.left.clamp(0.0, 1.0) * image.width).round();
-      final y = (crop.top.clamp(0.0, 1.0) * image.height).round();
-      final cw = (crop.width.clamp(0.0, 1.0) * image.width).round().clamp(1, image.width - x);
-      final ch = (crop.height.clamp(0.0, 1.0) * image.height).round().clamp(1, image.height - y);
+      // The part of the photo the preview showed.
+      var rx = 0.0, ry = 0.0, rw = image.width.toDouble(), rh = image.height.toDouble();
+      final pa = crop.previewAspect;
+      if (pa != null && pa > 0) {
+        final ia = rw / rh;
+        if (ia > pa) {
+          rw = rh * pa;
+          rx = (image.width - rw) / 2;
+        } else if (ia < pa) {
+          rh = rw / pa;
+          ry = (image.height - rh) / 2;
+        }
+      }
+      final x = (rx + crop.left.clamp(0.0, 1.0) * rw).round().clamp(0, image.width - 1);
+      final y = (ry + crop.top.clamp(0.0, 1.0) * rh).round().clamp(0, image.height - 1);
+      final cw = (crop.width.clamp(0.0, 1.0) * rw).round().clamp(1, image.width - x);
+      final ch = (crop.height.clamp(0.0, 1.0) * rh).round().clamp(1, image.height - y);
       if (cw > 50 && ch > 50) image = img.copyCrop(image, x: x, y: y, width: cw, height: ch);
     }
 
