@@ -13,6 +13,7 @@ MANIFEST = ROOT / "app/src/main/AndroidManifest.xml"
 
 PERMISSIONS = [
     "android.permission.INTERNET",
+    "android.permission.CAMERA",
     "android.permission.POST_NOTIFICATIONS",
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_DATA_SYNC",

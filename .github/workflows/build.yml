@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, redesign]
   workflow_dispatch:
 
 permissions:
@@ -35,9 +35,12 @@ jobs:
 
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
+      - run: flutter test
+
       - run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=BUILD_NUMBER=${{ github.run_number }}
 
       - name: Sign with the app key
+        if: github.ref == 'refs/heads/main'
         env:
           KS_PASS: receipts-local
         run: |
@@ -48,9 +51,11 @@ jobs:
           "$bt/apksigner" verify --print-certs receipt-tracker.apk | head -5
 
       - name: Release notes from CHANGELOG.md
+        if: github.ref == 'refs/heads/main'
         run: python3 scripts/release_notes.py ${{ github.run_number }} > release-notes.md
 
       - name: Publish build
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}

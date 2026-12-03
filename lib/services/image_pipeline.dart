@@ -47,8 +47,17 @@ class CompressedReceipt {
   }
 }
 
+/// The part of a photo to keep, as fractions of its width and height
+/// (the camera's frame guide). Applied before shrinking.
+class CropFraction {
+  const CropFraction(this.left, this.top, this.width, this.height);
+  final double left, top, width, height;
+}
+
 /// Shrinks a scanned receipt; runs off the main thread so the screen stays smooth.
-Future<CompressedReceipt> compressReceipt(String path, CompressionSettings s) {
+/// With [crop], keeps only that part of the photo first, so the receipt gets
+/// the full long side.
+Future<CompressedReceipt> compressReceipt(String path, CompressionSettings s, {CropFraction? crop}) {
   final longSide = s.longSide;
   final longReceiptSide = s.longReceiptSide;
   final quality = s.quality.clamp(1, 100);
@@ -58,6 +67,13 @@ Future<CompressedReceipt> compressReceipt(String path, CompressionSettings s) {
     final decoded = img.decodeImage(bytes);
     if (decoded == null) throw Exception('Could not read the scanned image.');
     var image = img.bakeOrientation(decoded);
+    if (crop != null) {
+      final x = (crop.left.clamp(0.0, 1.0) * image.width).round();
+      final y = (crop.top.clamp(0.0, 1.0) * image.height).round();
+      final cw = (crop.width.clamp(0.0, 1.0) * image.width).round().clamp(1, image.width - x);
+      final ch = (crop.height.clamp(0.0, 1.0) * image.height).round().clamp(1, image.height - y);
+      if (cw > 50 && ch > 50) image = img.copyCrop(image, x: x, y: y, width: cw, height: ch);
+    }
 
     final w = image.width, h = image.height;
     final tall = h > w ? h / w : w / h;

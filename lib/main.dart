@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
-import 'screens/home_screen.dart';
+import 'screens/shell.dart';
 import 'services/background.dart';
 import 'services/google_auth.dart';
 import 'services/ledger_sync.dart';
+import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,7 +18,7 @@ Future<void> main() async {
   } catch (_) {
     // Notifications are optional; work still runs while the app is open.
   }
-  LedgerSync.start(); // copies changes to the ledger's Expenses tab
+  LedgerSync.start(); // copies changes to the Receipt Expenses sheet
   runApp(const ReceiptTrackerApp());
 }
 
@@ -28,13 +29,10 @@ class ReceiptTrackerApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Receipts',
-      theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
-      darkTheme: ThemeData(
-        colorSchemeSeed: Colors.teal,
-        brightness: Brightness.dark,
-        useMaterial3: true,
-      ),
-      home: const HomeScreen(),
+      theme: buildTheme(Brightness.light),
+      darkTheme: buildTheme(Brightness.dark),
+      themeMode: ThemeMode.system,
+      home: const AppShell(),
     );
   }
 }

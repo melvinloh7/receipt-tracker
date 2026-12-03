@@ -116,9 +116,9 @@ class Receipts {
         },
         summary: (d) => (
           'Receipt read: ${_label(d)}',
-          d.needsReview ? 'Needs review. Tap Logged to check it.' : 'Saved.',
+          d.needsReview ? 'Needs review. Open Spending to check it.' : 'Saved.',
         ),
-        failure: (err) => ('Could not read the receipt', 'Open it in Logged to retry or fill it in'),
+        failure: (err) => ('Could not read the receipt', 'Open it in Spending to retry or fill it in'),
       ));
       // Re-read the row: an upload may have finished in the meantime.
       final fresh = await Db.instance.get(id);
