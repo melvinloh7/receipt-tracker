@@ -4,8 +4,38 @@ What changed in each build of the Receipts app. The newest is at the top.
 Download any build from the repo's Releases page and install it over the
 current app; your data stays.
 
-Builds not listed (3–6, 13, 15, 17, 19) were repeat or failed builds with no
-changes of their own.
+Builds not listed (3–6, 13, 15, 17, 19, 30, 31) were repeat, failed or test builds
+with no release of their own.
+
+## Build 32 · 3 Dec 2026 · Version 2 (major redesign)
+A new, camera-first look. Your data, the AI reading, Drive uploads and the
+Receipt Expenses sheet work exactly as before.
+
+- **Capture is the home screen:** a live camera with a frame guide. Snap,
+  pick from the gallery (bottom left), or tap Type, or swipe up, to type an
+  expense. The old Snap / From gallery / Quick add buttons are gone.
+- **One chat for everything,** with the camera as a strip on top (pull down to
+  go back to it). After a snap you get a few seconds to add a note ("split with
+  Des") before it reads; or tap Read now, or just leave.
+- **Cards in the chat:** complete ones are logged straight away and have an
+  Edit button; ones with gaps offer quick fixes (Missing date: Today?, Missing
+  category: Choose) plus Log it and Edit details. Fields the AI guessed show a
+  dashed outline.
+- **Long-press any message** for the time it was logged, Copy message and
+  Select text. App cards also offer Edit.
+- **Spending replaces Logged:** total and chart for 1W, 1M, 3M, 6M, 1Y or All
+  (tap a bar for that day, week or month), a category breakdown, search and
+  filters. Receipts to review are always grouped at the top.
+- **No account card on the home screen.** The top pill shows receipts reading
+  or to review; it turns orange ("Not syncing · Sign in") only if you're signed
+  out.
+- **Light and dark mode** follow your phone's setting.
+- **Camera, interim:** photos are cropped to the on-screen frame instead of
+  Google's scanner's exact edges. Not ideal: no auto-snap, straightening or
+  shadow clean-up. To be user-tested; switching the shutter to Google's scanner
+  is a likely future change (see docs/decisions.md).
+- **Going back:** the previous version is kept on the `classic-ui` branch and
+  as Build 29 on the Releases page.
 
 ## Build 29 · 29 Nov 2026
 - Transactions and categories now live in their own Google Sheet,
