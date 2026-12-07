@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../data/draft.dart';
+import 'date_check.dart';
 import 'gemini.dart';
 import 'settings_store.dart';
 
@@ -19,6 +20,7 @@ You record one expense for Mel, who lives in Singapore, from a receipt photo and
 Reply with JSON only, exactly these keys:
 {
   "date": "YYYY-MM-DD" or null,
+  "date_text": the date exactly as printed on the receipt, or null,
   "description": string, 2 to 5 words describing the whole purchase (not line items), e.g. "Dinner at IKEA",
   "merchant": string or null,
   "category": one of the allowed categories, or null,
@@ -33,6 +35,8 @@ Reply with JSON only, exactly these keys:
 
 Rules:
 - date: ${hasPhoto ? 'take it ONLY from the receipt. If the receipt shows no date, use null. Never use today\'s date or a date from the note for a photo.' : 'there is no photo, so take it from the note, resolving words like "yesterday" against today (${_iso(today)}). If the note gives no date, use today\'s date (${_iso(today)}) and include "date" in inferred.'}
+- Numeric dates on Singapore receipts are day first (DD/MM/YYYY, e.g. 12/06/2026 is 12 June 2026) unless the receipt clearly uses another order.
+- date_text: copy the date characters as printed (e.g. "12/06/2026" or "12 Jun 26"); null if there is no photo or no date.
 - amount: the final amount actually paid, after discounts and including GST and service charge. If there are several totals and it is unclear which was paid, pick the most likely and explain in notes_for_user.
 - currency: from the receipt; Singapore receipts and "\$" in Singapore are SGD.
 - description: prefer Mel's words from the note, otherwise the merchant and what was bought. Keep it short.
@@ -51,6 +55,7 @@ Rules:
     required String note,
     ExpenseDraft? previous,
     String? correction,
+    DateTime? snappedAt,
     void Function(int attempt, int of)? onRetry,
   }) async {
     final categories = await _settings.categories();
@@ -80,8 +85,27 @@ Rules:
       thinkingLevel: 'low',
       onRetry: onRetry,
     );
-    return _parse(raw, categories, people, hasPhoto: photo != null);
+    final draft = _parse(raw, categories, people, hasPhoto: photo != null);
+    // Day/month sanity check on receipt dates; free, no extra AI request.
+    // Skipped for corrections, so a date Mel gives is never second-guessed.
+    if (photo != null && correction == null) {
+      final check = DateCheck.check(draft.date, _printedDate, snappedAt ?? today);
+      if (check.swapped) {
+        draft.date = check.date;
+        draft.inferred.add('date');
+        final o = check.original!;
+        final note = 'Read the date ${_printedDate ?? ''} as ${_day(check.date!)} (day first), '
+            'nearest to when you snapped it, not ${_day(o)}.'.replaceAll('  ', ' ');
+        draft.notesForUser = [?draft.notesForUser, note].join(' ');
+      }
+    }
+    return draft;
   }
+
+  String? _printedDate;
+
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  static String _day(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
 
   ExpenseDraft _parse(String raw, List<String> categories, List<String> people, {required bool hasPhoto}) {
     // Tolerate a ```json fence or stray text around the object.
@@ -93,6 +117,8 @@ Rules:
     DateTime? date;
     final d = j['date'];
     if (d is String) date = DateTime.tryParse(d);
+    final dt = j['date_text'];
+    _printedDate = dt is String && dt.trim().isNotEmpty ? dt.trim() : null;
 
     // Category must be one of yours, matched case-insensitively; otherwise missing.
     String? category;

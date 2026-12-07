@@ -111,6 +111,7 @@ class Receipts {
             note: e.aiNote ?? '',
             previous: previous,
             correction: correction,
+            snappedAt: e.createdAt,
             onRetry: (attempt, of) => report('Connection dropped, retry $attempt of $of'),
           );
         },
