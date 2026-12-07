@@ -4,8 +4,18 @@ What changed in each build of the Receipts app. The newest is at the top.
 Download any build from the repo's Releases page and install it over the
 current app; your data stays.
 
-Builds not listed (3–6, 13, 15, 17, 19, 30, 31) were repeat, failed or test builds
+Builds not listed (3–6, 13, 15, 17, 19, 30, 31, 33) were repeat, failed or test builds
 with no release of their own.
+
+## Build 34 · 7 Dec 2026
+- **Day/month check on receipt dates.** A numeric date like 12/06/2026 can mean
+  12 June or 6 December. The AI is now told Singapore receipts are day first,
+  and after it reads the date, the app checks it for free (no extra AI
+  request): if the day and month could be swapped, it keeps whichever date is
+  nearer to when you snapped the receipt, and never one more than a day after.
+  A swapped date shows as "AI guessed" with a short note, so you can check it.
+  Dates with a month name (12 Jun 2026) or year first are left alone, and a
+  date you give in a correction is never second-guessed.
 
 ## Build 32 · 3 Dec 2026 · Version 2 (major redesign)
 A new, camera-first look. Your data, the AI reading, Drive uploads and the
