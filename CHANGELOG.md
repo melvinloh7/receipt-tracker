@@ -4,17 +4,30 @@ What changed in each build of the Receipts app. The newest is at the top.
 Download any build from the repo's Releases page and install it over the
 current app; your data stays.
 
-Builds not listed (3–6, 13, 15, 17, 19, 30, 31, 33, 35) were repeat, failed or test builds
+Builds not listed (3–6, 13, 15, 17, 19, 30, 31, 33, 35, 36) were repeat, failed or test builds
 with no release of their own.
 
-## Build 36 · 9 Dec 2026
+## Build 37 · 9 Dec 2026
+- **Reply to a transaction.** Swipe right on a photo, card or message (or
+  long-press → Reply) and type: what you write goes to that transaction, even
+  far up a long chat. The AI applies it ("shared with Des", "category is
+  Family"), it's added to the transaction's notes, and your message shows a
+  quote of what it replied to.
+- **No more countdown after a snap.** Photos start reading straight away. Add
+  details by replying, or just type them while it reads: words without an
+  amount go to the receipt being read. If the AI hasn't started on it yet
+  (another receipt ahead of it), the detail joins the note at no extra cost;
+  otherwise it's applied right after the read, as one extra request.
+- **Type new expenses while a receipt is being read.** The text box no longer
+  locks; anything with an amount starts a new expense.
+- **The chat is in time order,** so replies and results appear at the bottom
+  where you're looking; cards still update in place.
 - **Fixed: a chat card kept spinning after the receipt was read.** After a
   read, the app renamed the photo in Drive before telling the chat it was done,
   and a slow Drive call could hold that up indefinitely. The rename now happens
   in the background (with a time limit), and the chat also picks up the saved
   result on its own, so the spinner always stops once the read is saved.
-- **Cards that need checking now say "Needs review"** at the top, so it's clear
-  the read is done and waiting for you.
+- **Cards that need checking say "Needs review"** at the top.
 
 ## Build 34 · 7 Dec 2026
 - **Day/month check on receipt dates.** A numeric date like 12/06/2026 can mean

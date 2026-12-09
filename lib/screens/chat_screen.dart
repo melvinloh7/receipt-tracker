@@ -44,16 +44,13 @@ class _ChatScreenState extends State<ChatScreen> {
   final _scroll = ScrollController();
   List<String> _categories = SettingsStore.defaultCategories;
 
+  /// The transaction your next message replies to (swipe right or Reply).
+  ChatEntry? _replyTo;
+
   @override
   void initState() {
     super.initState();
     _session.addListener(_onSession);
-    _focus.addListener(() {
-      if (_focus.hasFocus) _session.holdForNote();
-    });
-    _input.addListener(() {
-      if (_input.text.isNotEmpty) _session.holdForNote();
-    });
     SettingsStore().categories().then((c) {
       if (mounted) setState(() => _categories = c);
     });
@@ -73,7 +70,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void _onSession() {
     if (!mounted) return;
     setState(() {});
-    final count = _session.entries.fold<int>(0, (n, e) => n + e.msgs.length + (e.draft == null ? 0 : 1) + 1);
+    final count = _session.entries.fold<int>(0, (n, e) => n + e.msgs.length + (e.draft == null ? 0 : 1) + (e.thinking ? 1 : 0) + 1);
     if (count != _lastCount) {
       _lastCount = count;
       _scrollToEnd();
@@ -94,14 +91,21 @@ class _ChatScreenState extends State<ChatScreen> {
 
   void _send() {
     final text = _input.text;
-    if (text.trim().isEmpty || !_session.canSend) return;
+    if (text.trim().isEmpty) return;
+    final target = _replyTo;
     _input.clear();
-    _session.send(text);
+    setState(() => _replyTo = null);
+    _session.send(text, replyTo: target);
+  }
+
+  void _reply(ChatEntry e) {
+    HapticFeedback.selectionClick();
+    setState(() => _replyTo = e);
+    _focus.requestFocus();
   }
 
   void _close() {
-    _session.flushWaiting();
-    final a = _session.active;
+    final a = _session.openCard;
     if (a != null) _session.saveEdits(a);
     Navigator.of(context).maybePop();
   }
@@ -155,13 +159,10 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final active = _session.active;
-    final entries = _session.entries.where((e) => !e.deleted).toList();
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) {
-          _session.flushWaiting();
-          final a = _session.active;
+          final a = _session.openCard;
           if (a != null) _session.saveEdits(a);
         }
       },
@@ -192,52 +193,85 @@ class _ChatScreenState extends State<ChatScreen> {
                             style: TextStyle(fontSize: 12, color: c.muted)),
                       ),
                     ),
-                    for (final e in entries) ..._entry(e),
+                    ..._timeline(),
                   ],
                 ),
               ),
             ),
           ),
-          _composer(active),
+          _composer(),
         ]),
       ),
       ),
     );
   }
 
-  List<Widget> _entry(ChatEntry e) {
-    final out = <Widget>[const SizedBox(height: 14)];
-    if (!e.quickAdd) out.add(_PhotoBubble(entry: e, onReadNow: () => _session.readNow(e)));
-    for (final m in e.msgs) {
-      out.add(const SizedBox(height: 10));
-      out.add(_MessageBubble(msg: m, onLongPress: (w) => _showMenu(w, text: m.text, time: m.time, alignEnd: m.fromUser)));
-    }
-    if (e.thinking) {
-      out.add(const SizedBox(height: 10));
-      out.add(_StatusRow(
-        title: e.draft == null ? 'Reading the receipt' : 'Applying your change',
-        body: 'It\'s saved. Snap the next one, or leave; it\'ll wait in Spending.',
-      ));
-    }
-    final d = e.draft;
-    if (d != null && !e.thinking) {
-      out.add(const SizedBox(height: 10));
-      out.add(_ReceiptCard(
-        entry: e,
-        draft: d,
-        onEdit: () => _openEdit(e),
-        onLogIt: () => _session.logIt(e),
-        onToday: () => _session.setDate(e, DateTime.now()),
-        onPickDate: () => _pickDate(e),
-        onPickCategory: () => _pickCategory(e),
-        onLongPress: (w) => _showMenu(w,
-            text: _cardText(d), time: e.created, alignEnd: false, onEdit: e.id == null ? null : () => _openEdit(e)),
-      ));
-      if (e.id != null) {
-        out.add(DuplicateBanner(key: ValueKey('dup-${e.id}-${d.amount}-${d.date}'), expenseId: e.id!));
+  /// Everything in the chat in the order it happened: photos, messages,
+  /// "Reading" rows and cards. A reply to an older transaction shows at the
+  /// bottom with a quote; its card updates where it is.
+  List<Widget> _timeline() {
+    final items = <(DateTime, int, Widget)>[];
+    var seq = 0;
+    void add(DateTime t, Widget w) => items.add((t, seq++, w));
+    for (final e in _session.entries) {
+      if (e.deleted) continue;
+      if (!e.quickAdd) {
+        add(e.created, _Swipe(onReply: () => _reply(e), child: _PhotoBubble(entry: e, onLongPress: (w) =>
+            _showMenu(w, text: e.label, time: e.created, alignEnd: true, onReply: () => _reply(e)))));
+      }
+      for (final m in e.msgs) {
+        add(m.time, _Swipe(
+          onReply: () => _reply(e),
+          child: _MessageBubble(
+            msg: m,
+            onLongPress: (w) => _showMenu(w, text: m.text, time: m.time, alignEnd: m.fromUser, onReply: () => _reply(e)),
+          ),
+        ));
+      }
+      final d = e.draft;
+      if (d != null) {
+        add(e.cardTime ?? e.created, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _Swipe(
+            onReply: () => _reply(e),
+            child: Opacity(
+              opacity: e.thinking ? 0.55 : 1,
+              child: _ReceiptCard(
+                entry: e,
+                draft: d,
+                onEdit: () => _openEdit(e),
+                onLogIt: () => _session.logIt(e),
+                onToday: () => _session.setDate(e, DateTime.now()),
+                onPickDate: () => _pickDate(e),
+                onPickCategory: () => _pickCategory(e),
+                onLongPress: (w) => _showMenu(w,
+                    text: _cardText(d),
+                    time: e.created,
+                    alignEnd: false,
+                    onReply: () => _reply(e),
+                    onEdit: e.id == null ? null : () => _openEdit(e)),
+              ),
+            ),
+          ),
+          if (e.id != null && !e.thinking)
+            DuplicateBanner(key: ValueKey('dup-${e.id}-${d.amount}-${d.date}'), expenseId: e.id!),
+        ]));
+      }
+      if (e.thinking) {
+        add(DateTime.now(), _StatusRow(
+          title: e.draft == null ? 'Reading ${e.quickAdd ? 'your expense' : 'the receipt'}' : 'Updating ${e.label}',
+          body: e.draft == null
+              ? 'It\'s saved. Keep typing or snapping; swipe right on it to add details.'
+              : 'Applying your reply.',
+        ));
       }
     }
-    return out;
+    items.sort((x, y) {
+      final t = x.$1.compareTo(y.$1);
+      return t != 0 ? t : x.$2.compareTo(y.$2);
+    });
+    return [
+      for (final i in items) ...[const SizedBox(height: 10), i.$3],
+    ];
   }
 
   String _cardText(ExpenseDraft d) {
@@ -253,7 +287,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// Long-press: the time it was logged, Copy, Select text, and Edit on cards.
   Future<void> _showMenu(Widget preview,
-      {required String text, required DateTime time, required bool alignEnd, VoidCallback? onEdit}) async {
+      {required String text, required DateTime time, required bool alignEnd, VoidCallback? onEdit, VoidCallback? onReply}) async {
     HapticFeedback.mediumImpact();
     final c = AppColors.of(context);
     final action = await showGeneralDialog<String>(
@@ -302,7 +336,8 @@ class _ChatScreenState extends State<ChatScreen> {
                             color: c.field,
                             child: Text(formatStamp(time), style: TextStyle(fontSize: 12, color: c.muted)),
                           ),
-                          item('Copy message', Icons.copy_rounded, 'copy', first: true),
+                          if (onReply != null) item('Reply', Icons.reply_rounded, 'reply', first: true),
+                          item('Copy message', Icons.copy_rounded, 'copy', first: onReply == null),
                           item('Select text', Icons.text_fields_rounded, 'select'),
                           if (onEdit != null) item('Edit', Icons.edit_outlined, 'edit'),
                         ]),
@@ -332,29 +367,29 @@ class _ChatScreenState extends State<ChatScreen> {
         );
       case 'edit':
         onEdit?.call();
+      case 'reply':
+        onReply?.call();
     }
   }
 
-  Widget _composer(ChatEntry? active) {
+  Widget _composer() {
     final c = AppColors.of(context);
     final bottom = MediaQuery.of(context).viewPadding.bottom;
     String hint = 'e.g. Kopi 2.40, or Grab to airport 32.50 yesterday';
     Widget? context_;
-    if (active != null && active.waitingToStart) {
-      hint = 'Add a note, e.g. "split with Des"';
-      context_ = _contextRow(
-        'Note for this receipt',
-        action: 'Read now',
-        onAction: () => _session.readNow(active),
-      );
-    } else if (active != null && active.id != null && !active.thinking) {
-      final name = active.draft?.description ?? '';
+    final reply = _replyTo;
+    final open = _session.openCard;
+    final reading = _session.readingPhoto;
+    if (reply != null && !reply.deleted) {
+      hint = 'Add a detail, e.g. "shared with Des"';
+      context_ = _contextRow('Replying to ${reply.label}',
+          icon: Icons.reply_rounded, action: 'Cancel', onAction: () => setState(() => _replyTo = null));
+    } else if (open != null) {
       hint = 'Fix something, e.g. "category is Family"';
-      context_ = _contextRow(
-        'Fixing ${name.isEmpty ? 'this receipt' : name}',
-        action: 'New expense',
-        onAction: _session.startNew,
-      );
+      context_ = _contextRow('Fixing ${open.label}', action: 'New expense', onAction: _session.startNew);
+    } else if (reading != null) {
+      hint = 'New expense, or a detail for the receipt';
+      context_ = _contextRow('Words without an amount go to the receipt being read', action: null, onAction: null);
     }
     return Container(
       decoration: BoxDecoration(color: c.card, border: Border(top: BorderSide(color: c.line))),
@@ -374,7 +409,6 @@ class _ChatScreenState extends State<ChatScreen> {
               controller: _input,
               focusNode: _focus,
               autofocus: widget.autofocus,
-              enabled: _session.canSend,
               textCapitalization: TextCapitalization.sentences,
               minLines: 1,
               maxLines: 4,
@@ -392,7 +426,7 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
           const SizedBox(width: 8),
           IconButton.filled(
-            onPressed: _session.canSend ? _send : null,
+            onPressed: _send,
             tooltip: 'Send',
             style: IconButton.styleFrom(backgroundColor: AppColors.accent, fixedSize: const Size(44, 44)),
             icon: const Icon(Icons.arrow_upward_rounded, color: Colors.white),
@@ -402,21 +436,26 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Widget _contextRow(String label, {required String action, required VoidCallback onAction}) {
+  Widget _contextRow(String label, {required String? action, required VoidCallback? onAction, IconData? icon}) {
     final c = AppColors.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6, left: 4),
-      child: Row(children: [
-        Expanded(
-          child: Text(label,
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.muted)),
-        ),
-        TextButton(
-          onPressed: onAction,
-          style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: AppColors.accent),
-          child: Text(action, style: const TextStyle(fontWeight: FontWeight.w600)),
-        ),
-      ]),
+      child: SizedBox(
+        height: 36,
+        child: Row(children: [
+          if (icon != null) ...[Icon(icon, size: 16, color: AppColors.accent), const SizedBox(width: 6)],
+          Expanded(
+            child: Text(label,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.muted)),
+          ),
+          if (action != null)
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: AppColors.accent),
+              child: Text(action, style: const TextStyle(fontWeight: FontWeight.w600)),
+            ),
+        ]),
+      ),
     );
   }
 }
@@ -535,7 +574,29 @@ class _MessageBubble extends StatelessWidget {
             bottomRight: Radius.circular(4),
           ),
         ),
-        child: Text(msg.text, style: const TextStyle(color: Colors.white, fontSize: 15, height: 1.35)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          if (msg.replyTo != null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(8),
+                border: const Border(left: BorderSide(color: Colors.white, width: 2)),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.reply_rounded, size: 13, color: Colors.white),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(msg.replyTo!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                ),
+              ]),
+            ),
+          Text(msg.text, style: const TextStyle(color: Colors.white, fontSize: 15, height: 1.35)),
+        ]),
       );
     }
     return Container(
@@ -604,9 +665,9 @@ class _StatusRow extends StatelessWidget {
 }
 
 class _PhotoBubble extends StatelessWidget {
-  const _PhotoBubble({required this.entry, required this.onReadNow});
+  const _PhotoBubble({required this.entry, required this.onLongPress});
   final ChatEntry entry;
-  final VoidCallback onReadNow;
+  final void Function(Widget preview) onLongPress;
 
   void _showFull(BuildContext context) {
     final photo = entry.photo;
@@ -633,7 +694,6 @@ class _PhotoBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final photo = entry.photo;
-    final countdown = entry.countdown;
     Widget thumb;
     if (entry.photoError != null) {
       thumb = Padding(
@@ -651,6 +711,9 @@ class _PhotoBubble extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
         GestureDetector(
           onTap: () => _showFull(context),
+          onLongPress: photo == null
+              ? null
+              : () => onLongPress(Image.memory(photo.thumb, width: 92, height: 120, fit: BoxFit.cover)),
           child: Container(
             width: 92,
             height: 120,
@@ -677,20 +740,6 @@ class _PhotoBubble extends StatelessWidget {
             ]),
           ),
         ),
-        if (entry.waitingToStart && entry.photoError == null && !entry.thinking) ...[
-          const SizedBox(height: 6),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(
-              countdown != null ? 'Reading in ${countdown}s · type a note to add one' : 'Waiting for your note',
-              style: TextStyle(fontSize: 12, color: c.muted),
-            ),
-            TextButton(
-              onPressed: onReadNow,
-              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: AppColors.accent),
-              child: const Text('Read now', style: TextStyle(fontWeight: FontWeight.w600)),
-            ),
-          ]),
-        ],
         if (entry.fromGallery)
           Padding(
             padding: const EdgeInsets.only(top: 4),
@@ -974,4 +1023,66 @@ class _DashedBorder extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashedBorder old) => old.color != color;
+}
+
+/// Swipe right on anything in the chat to reply to its transaction.
+class _Swipe extends StatefulWidget {
+  const _Swipe({required this.child, required this.onReply});
+  final Widget child;
+  final VoidCallback onReply;
+
+  @override
+  State<_Swipe> createState() => _SwipeState();
+}
+
+class _SwipeState extends State<_Swipe> {
+  static const _trigger = 64.0;
+  double _dx = 0;
+  bool _armed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragUpdate: (d) {
+        final next = (_dx + d.delta.dx).clamp(0.0, 90.0);
+        final armed = next >= _trigger;
+        if (armed && !_armed) HapticFeedback.selectionClick();
+        setState(() {
+          _dx = next;
+          _armed = armed;
+        });
+      },
+      onHorizontalDragEnd: (_) {
+        if (_armed) widget.onReply();
+        setState(() {
+          _dx = 0;
+          _armed = false;
+        });
+      },
+      onHorizontalDragCancel: () => setState(() {
+        _dx = 0;
+        _armed = false;
+      }),
+      child: Stack(clipBehavior: Clip.none, children: [
+        if (_dx > 8)
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: Opacity(
+                opacity: (_dx / _trigger).clamp(0.0, 1.0),
+                child: CircleAvatar(
+                  radius: 16,
+                  backgroundColor: _armed ? AppColors.accent : AppColors.of(context).line,
+                  child: Icon(Icons.reply_rounded, size: 18, color: _armed ? Colors.white : AppColors.of(context).muted),
+                ),
+              ),
+            ),
+          ),
+        Transform.translate(offset: Offset(_dx, 0), child: widget.child),
+      ]),
+    );
+  }
 }

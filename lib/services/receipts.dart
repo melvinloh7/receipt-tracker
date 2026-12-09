@@ -86,10 +86,38 @@ class Receipts {
     return run;
   }
 
+  /// Receipts whose current AI request has gone out (until it finishes).
+  static final _sentToAi = <String>{};
+
+  /// Whether the AI already has this receipt's note. If not, text added to
+  /// the note now is read with it, at no extra cost.
+  static bool noteStillOpen(String id) => isReading(id) && !_sentToAi.contains(id);
+
+  /// Adds text to the AI note of a receipt that is still waiting its turn.
+  static Future<bool> addToPendingNote(String id, String text) async {
+    if (!noteStillOpen(id)) return false;
+    final e = await Db.instance.get(id);
+    if (e == null || !noteStillOpen(id)) return false;
+    final note = [if ((e.aiNote ?? '').trim().isNotEmpty) e.aiNote!.trim(), text.trim()].join('. ');
+    await Db.instance.patch(id, {'ai_note': note});
+    return true;
+  }
+
+  /// Keeps what you replied with on the transaction, in its notes.
+  static Future<void> addToNotes(String id, String text) async {
+    final e = await Db.instance.get(id);
+    if (e == null) return;
+    final notes = [if ((e.notes ?? '').trim().isNotEmpty) e.notes!.trim(), text.trim()].join('\n');
+    await Db.instance.patch(id, {'notes': notes});
+  }
+
   static Future<ExpenseDraft?> read(String id, {String? correction}) {
     final running = _reading[id];
     if (running != null && correction == null) return running;
-    final job = _read(id, correction).whenComplete(() => _reading.remove(id));
+    final job = _read(id, correction).whenComplete(() {
+      _reading.remove(id);
+      _sentToAi.remove(id);
+    });
     _reading[id] = job;
     return job;
   }
@@ -104,11 +132,15 @@ class Receipts {
       final previous = correction == null ? null : ExpenseDraft.fromExpense(e);
       final draft = await _oneAtATime(() => Background.run<ExpenseDraft>(
         title: 'Reading receipt',
-        job: (report) {
+        job: (report) async {
           report(correction == null ? 'Reading the receipt' : 'Applying your change');
+          // Replies added while this waited its turn are part of the note,
+          // so they cost no extra AI request.
+          final latest = correction == null ? await Db.instance.get(id) : null;
+          _sentToAi.add(id);
           return ReceiptAi(settings).read(
             photo: photo,
-            note: e.aiNote ?? '',
+            note: latest?.aiNote ?? e.aiNote ?? '',
             previous: previous,
             correction: correction,
             snappedAt: e.createdAt,
