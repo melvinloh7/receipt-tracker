@@ -146,7 +146,7 @@ class ChatSession extends ChangeNotifier {
       } else {
         entry.countdown = delay;
         _changed();
-        _tick(entry);
+        if (!_typing) _tick(entry);
       }
     });
     return entry;
