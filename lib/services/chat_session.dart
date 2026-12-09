@@ -35,6 +35,10 @@ class ChatEntry {
   final msgs = <ChatMsg>[];
   bool thinking = false;
 
+  /// When the AI request for this entry was sent; a finished read saved
+  /// after this ends [thinking] even if the reply never reaches the chat.
+  DateTime? awaitingSince;
+
   /// Logged and finished with: the next message starts a new expense.
   bool closed = false;
   bool deleted = false;
@@ -193,13 +197,16 @@ class ChatSession extends ChangeNotifier {
       final photo = entry.quickAdd ? null : await entry.photoFuture;
       final id = await Receipts.start(photo: photo, note: note);
       entry.id = id;
+      entry.awaitingSince = DateTime.now().subtract(const Duration(seconds: 2));
       notifyListeners();
       final result = await Receipts.read(id);
+      if (!entry.thinking) return; // already picked up from the saved receipt
       await _handleResult(entry, result, correction: false);
     } catch (e) {
       entry.msgs.add(ChatMsg('Something went wrong: $e', isError: true));
     } finally {
       entry.thinking = false;
+      entry.awaitingSince = null;
       _changed();
     }
   }
@@ -209,12 +216,15 @@ class ChatSession extends ChangeNotifier {
     _changed();
     try {
       await saveEdits(entry);
+      entry.awaitingSince = DateTime.now();
       final result = await Receipts.read(entry.id!, correction: text);
+      if (!entry.thinking) return;
       await _handleResult(entry, result, correction: true);
     } catch (e) {
       entry.msgs.add(ChatMsg('Something went wrong: $e', isError: true));
     } finally {
       entry.thinking = false;
+      entry.awaitingSince = null;
       _changed();
     }
   }
@@ -297,7 +307,29 @@ class ChatSession extends ChangeNotifier {
     var changed = false;
     for (final entry in entries) {
       final id = entry.id;
-      if (id == null || entry.thinking || entry.deleted) continue;
+      if (id == null || entry.deleted) continue;
+      if (entry.thinking) {
+        // Safety net: the read finished and was saved, but its reply hasn't
+        // reached the chat. Show what was saved instead of spinning.
+        final since = entry.awaitingSince;
+        if (since == null) continue;
+        final e = await Db.instance.get(id);
+        if (e == null || e.aiState == AiState.reading || !e.updatedAt.isAfter(since)) continue;
+        entry.thinking = false;
+        entry.awaitingSince = null;
+        if (e.aiState == AiState.failed) {
+          entry.msgs.add(ChatMsg(
+            'I couldn\'t read it: ${e.aiError ?? 'unknown error'}\n'
+            'It\'s saved under To review in Spending. Tap Edit to fill it in, or send a message to retry.',
+            isError: true,
+          ));
+        }
+        entry.draft = ExpenseDraft.fromExpense(e);
+        entry.dirty = false;
+        if (!entry.draft!.needsReview) entry.closed = true;
+        changed = true;
+        continue;
+      }
       final e = await Db.instance.get(id);
       if (e == null) {
         entry.deleted = true;

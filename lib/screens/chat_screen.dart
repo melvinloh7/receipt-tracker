@@ -791,6 +791,30 @@ class _ReceiptCard extends StatelessWidget {
         boxShadow: const [BoxShadow(color: Color(0x0F0E1116), blurRadius: 2, offset: Offset(0, 1))],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (!entry.closed && d.needsReview)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: c.reviewBg,
+                  border: Border.all(color: c.reviewLine),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.flag_outlined, size: 13, color: c.reviewInk),
+                  const SizedBox(width: 4),
+                  Text('Needs review', style: TextStyle(fontSize: 12, color: c.reviewInk, fontWeight: FontWeight.w600)),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('Read · check the highlighted parts',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.muted)),
+              ),
+            ]),
+          ),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

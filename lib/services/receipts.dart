@@ -130,7 +130,9 @@ class Receipts {
         ..aiState = AiState.done
         ..aiError = null;
       await Db.instance.update(fresh);
-      await _syncDriveName(fresh, oldBase);
+      // The Drive rename is housekeeping: never hold up the result for it
+      // (a slow Drive call used to leave the chat card spinning).
+      _syncDriveName(fresh, oldBase).catchError((_) {});
       return draft;
     } catch (err) {
       if (err is GeminiRateLimit) {
@@ -211,11 +213,15 @@ class Receipts {
     final newBase = receiptBaseName(e.dateValue, e.description);
     if (fileId == null || newBase == oldBase) return;
     final drive = DriveStore.instance;
-    final folder = await drive.folderFor(e.dateValue);
-    final name = await drive.uniqueName(folder, newBase);
-    await drive.moveRename(fileId, name, folder);
-    await Db.instance.patch(e.id, {'file_name': name});
-    e.fileName = name;
+    Future<void> rename() async {
+      final folder = await drive.folderFor(e.dateValue);
+      final name = await drive.uniqueName(folder, newBase);
+      await drive.moveRename(fileId, name, folder);
+      await Db.instance.patch(e.id, {'file_name': name});
+      e.fileName = name;
+    }
+
+    await rename().timeout(const Duration(seconds: 45));
   }
 
   /// Saves edits from the chat or review screen. If the date or description

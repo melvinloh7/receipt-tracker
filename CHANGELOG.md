@@ -4,8 +4,17 @@ What changed in each build of the Receipts app. The newest is at the top.
 Download any build from the repo's Releases page and install it over the
 current app; your data stays.
 
-Builds not listed (3–6, 13, 15, 17, 19, 30, 31, 33) were repeat, failed or test builds
+Builds not listed (3–6, 13, 15, 17, 19, 30, 31, 33, 35) were repeat, failed or test builds
 with no release of their own.
+
+## Build 36 · 9 Dec 2026
+- **Fixed: a chat card kept spinning after the receipt was read.** After a
+  read, the app renamed the photo in Drive before telling the chat it was done,
+  and a slow Drive call could hold that up indefinitely. The rename now happens
+  in the background (with a time limit), and the chat also picks up the saved
+  result on its own, so the spinner always stops once the read is saved.
+- **Cards that need checking now say "Needs review"** at the top, so it's clear
+  the read is done and waiting for you.
 
 ## Build 34 · 7 Dec 2026
 - **Day/month check on receipt dates.** A numeric date like 12/06/2026 can mean
