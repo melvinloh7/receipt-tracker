@@ -4,8 +4,16 @@ What changed in each build of the Receipts app. The newest is at the top.
 Download any build from the repo's Releases page and install it over the
 current app; your data stays.
 
-Builds not listed (3–6, 13, 15, 17, 19, 30, 31, 33, 35, 36) were repeat, failed or test builds
+Builds not listed (3–6, 13, 15, 17, 19, 30, 31, 33, 35, 36, 38) were repeat, failed or test builds
 with no release of their own.
+
+## Build 39 · 9 Dec 2026
+- **The countdown is back, as a setting.** Settings → AI → "Wait before
+  reading a new photo": don't wait (the default), 5, 10, 15 or 30 seconds.
+  While a photo waits, anything you type or reply goes to the AI with the
+  photo in the same request, so it costs nothing extra. The timer pauses while
+  you're typing, sending a detail reads it straight away, and "Read now" or
+  leaving the chat skips the wait.
 
 ## Build 37 · 9 Dec 2026
 - **Reply to a transaction.** Swipe right on a photo, card or message (or

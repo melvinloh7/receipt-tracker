@@ -51,6 +51,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     _session.addListener(_onSession);
+    _input.addListener(() => _session.setTyping(_input.text.trim().isNotEmpty));
     SettingsStore().categories().then((c) {
       if (mounted) setState(() => _categories = c);
     });
@@ -60,6 +61,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void dispose() {
     _session.removeListener(_onSession);
+    _session.setTyping(false);
     _input.dispose();
     _focus.dispose();
     _scroll.dispose();
@@ -105,6 +107,8 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _close() {
+    _session.setTyping(false);
+    _session.flushWaiting();
     final a = _session.openCard;
     if (a != null) _session.saveEdits(a);
     Navigator.of(context).maybePop();
@@ -162,6 +166,8 @@ class _ChatScreenState extends State<ChatScreen> {
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) {
+          _session.setTyping(false);
+          _session.flushWaiting();
           final a = _session.openCard;
           if (a != null) _session.saveEdits(a);
         }
@@ -216,7 +222,7 @@ class _ChatScreenState extends State<ChatScreen> {
     for (final e in _session.entries) {
       if (e.deleted) continue;
       if (!e.quickAdd) {
-        add(e.created, _Swipe(onReply: () => _reply(e), child: _PhotoBubble(entry: e, onLongPress: (w) =>
+        add(e.created, _Swipe(onReply: () => _reply(e), child: _PhotoBubble(entry: e, typing: _session.typing, onReadNow: () => _session.readNow(e), onLongPress: (w) =>
             _showMenu(w, text: e.label, time: e.created, alignEnd: true, onReply: () => _reply(e)))));
       }
       for (final m in e.msgs) {
@@ -387,6 +393,10 @@ class _ChatScreenState extends State<ChatScreen> {
     } else if (open != null) {
       hint = 'Fix something, e.g. "category is Family"';
       context_ = _contextRow('Fixing ${open.label}', action: 'New expense', onAction: _session.startNew);
+    } else if (reading != null && reading.waiting) {
+      hint = 'Add a detail, e.g. "shared with Des"';
+      context_ = _contextRow('Details without an amount go with this receipt', action: 'Read now',
+          onAction: () => _session.readNow(reading));
     } else if (reading != null) {
       hint = 'New expense, or a detail for the receipt';
       context_ = _contextRow('Words without an amount go to the receipt being read', action: null, onAction: null);
@@ -665,8 +675,10 @@ class _StatusRow extends StatelessWidget {
 }
 
 class _PhotoBubble extends StatelessWidget {
-  const _PhotoBubble({required this.entry, required this.onLongPress});
+  const _PhotoBubble({required this.entry, required this.onLongPress, required this.onReadNow, required this.typing});
   final ChatEntry entry;
+  final VoidCallback onReadNow;
+  final bool typing;
   final void Function(Widget preview) onLongPress;
 
   void _showFull(BuildContext context) {
@@ -740,6 +752,22 @@ class _PhotoBubble extends StatelessWidget {
             ]),
           ),
         ),
+        if (entry.waiting) ...[
+          const SizedBox(height: 6),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(
+              typing
+                  ? 'Waiting while you type'
+                  : 'Reading in ${entry.countdown ?? 0}s · type a detail to add it',
+              style: TextStyle(fontSize: 12, color: c.muted),
+            ),
+            TextButton(
+              onPressed: onReadNow,
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: AppColors.accent),
+              child: const Text('Read now', style: TextStyle(fontWeight: FontWeight.w600)),
+            ),
+          ]),
+        ],
         if (entry.fromGallery)
           Padding(
             padding: const EdgeInsets.only(top: 4),

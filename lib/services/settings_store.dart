@@ -20,6 +20,7 @@ class SettingsStore {
   static const _kGreyscale = 'compress_greyscale';
   static const _kCategories = 'categories_cache';
   static const _kPeople = 'people';
+  static const _kReadDelay = 'read_delay_seconds';
 
   /// Used until the ledger's Categories tab has been read once.
   static const defaultCategories = [
@@ -79,6 +80,12 @@ class SettingsStore {
       value: geminiModel.trim().isEmpty ? AppConfig.defaultGeminiModel : geminiModel.trim(),
     );
   }
+
+  /// Seconds a new photo waits before going to the AI, so a note typed in
+  /// that time goes with it in the same request. 0 = read straight away.
+  Future<int> readDelay() async => int.tryParse(await _storage.read(key: _kReadDelay) ?? '') ?? 0;
+
+  Future<void> saveReadDelay(int seconds) => _storage.write(key: _kReadDelay, value: '$seconds');
 
   Future<CompressionSettings> compression() async {
     const d = CompressionSettings();

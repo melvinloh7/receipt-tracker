@@ -51,7 +51,15 @@ class ChatEntry {
   DateTime? awaitingSince;
 
   /// Replies sent while the AI was already reading; applied once it's done.
+  /// Before reading starts (the wait setting), they go with the photo.
   final pendingReplies = <String>[];
+
+  /// Seconds left before a new photo goes to the AI (the wait setting).
+  int? countdown;
+  Timer? _timer;
+
+  /// Waiting to be sent to the AI, so details can go with it.
+  bool get waiting => !quickAdd && id == null && !thinking && photoError == null;
 
   /// Logged and finished with: plain messages start a new expense.
   /// Bumped for each AI request, so a late reply to an older one is ignored.
@@ -101,18 +109,18 @@ class ChatSession extends ChangeNotifier {
     return null;
   }
 
-  /// The latest photo still being read, if any.
+  /// The latest photo still waiting or being read, if any.
   ChatEntry? get readingPhoto {
     for (final e in entries.reversed) {
       if (e.deleted) continue;
-      return !e.quickAdd && e.thinking && e.draft == null ? e : null;
+      return !e.quickAdd && e.draft == null && (e.thinking || e.waiting) ? e : null;
     }
     return null;
   }
 
   /// A fresh chat after a few hours away.
   void tidyIfStale() {
-    final busy = entries.any((e) => e.thinking);
+    final busy = entries.any((e) => e.thinking || e.waiting);
     if (!busy && DateTime.now().difference(_lastActivity) > const Duration(hours: 3)) {
       entries.clear();
       notifyListeners();
@@ -132,8 +140,66 @@ class ChatSession extends ChangeNotifier {
     entry.photoFuture!.ignore(); // errors are shown on the entry
     entries.add(entry);
     _changed();
-    _start(entry, '');
+    _settings.readDelay().then((delay) {
+      if (delay <= 0) {
+        _start(entry, '');
+      } else {
+        entry.countdown = delay;
+        _changed();
+        _tick(entry);
+      }
+    });
     return entry;
+  }
+
+  bool _typing = false;
+
+  /// The text box has text in it: waiting photos hold until it's sent.
+  void setTyping(bool typing) {
+    if (typing == _typing) return;
+    _typing = typing;
+    if (!typing) {
+      for (final e in entries) {
+        if (e.waiting && e.countdown != null && e._timer == null) _tick(e);
+      }
+    } else {
+      for (final e in entries) {
+        e._timer?.cancel();
+        e._timer = null;
+      }
+    }
+    notifyListeners();
+  }
+
+  bool get typing => _typing;
+
+  void _tick(ChatEntry entry) {
+    entry._timer?.cancel();
+    entry._timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!entry.waiting || entry.deleted) {
+        t.cancel();
+        return;
+      }
+      final left = (entry.countdown ?? 0) - 1;
+      entry.countdown = left;
+      if (left <= 0) readNow(entry);
+      notifyListeners();
+    });
+  }
+
+  /// Send a waiting photo to the AI now, with any details added so far.
+  void readNow(ChatEntry entry) {
+    entry._timer?.cancel();
+    entry._timer = null;
+    entry.countdown = null;
+    if (entry.waiting) _start(entry, '');
+  }
+
+  /// Leaving the chat: waiting photos go to the AI now.
+  void flushWaiting() {
+    for (final e in entries) {
+      if (e.waiting) readNow(e);
+    }
   }
 
   Future<CompressedReceipt?> _compress(ChatEntry entry, String path, CropFraction? crop) async {
@@ -190,6 +256,14 @@ class ChatSession extends ChangeNotifier {
       _changed();
       return;
     }
+    if (entry.waiting) {
+      // Goes with the photo in the same request; nothing more to wait for.
+      entry.pendingReplies.add(text);
+      entry.msgs.add(ChatMsg(entry, 'Got it. Reading it with the receipt now.'));
+      _changed();
+      readNow(entry);
+      return;
+    }
     if (entry.thinking || id == null) {
       entry.pendingReplies.add(text);
       entry.msgs.add(ChatMsg(entry, 'Got it. I\'ll add that to this receipt.'));
@@ -203,6 +277,13 @@ class ChatSession extends ChangeNotifier {
   Future<void> _start(ChatEntry entry, String note) async {
     if (entry.id != null || entry.thinking) return;
     final g = ++entry.gen;
+    entry._timer?.cancel();
+    entry._timer = null;
+    entry.countdown = null;
+    // Details added while waiting go in the first request.
+    final details = [if (note.trim().isNotEmpty) note.trim(), ...entry.pendingReplies];
+    entry.pendingReplies.clear();
+    note = details.join('. ');
     entry.thinking = true;
     entry.thinkingSince = DateTime.now();
     _changed();
@@ -211,6 +292,7 @@ class ChatSession extends ChangeNotifier {
       final photo = entry.quickAdd ? null : await entry.photoFuture;
       final id = await Receipts.start(photo: photo, note: note);
       entry.id = id;
+      if (!entry.quickAdd && note.isNotEmpty) await Receipts.addToNotes(id, note);
       entry.awaitingSince = DateTime.now().subtract(const Duration(seconds: 2));
       // Details replied while the photo was being prepared.
       if (entry.pendingReplies.isNotEmpty && await Receipts.addToPendingNote(id, entry.pendingReplies.join('. '))) {

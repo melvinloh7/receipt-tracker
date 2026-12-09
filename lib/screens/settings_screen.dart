@@ -43,6 +43,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _peopleCtrl = TextEditingController();
   final _backupCtrl = TextEditingController();
   Map<String, int> _requests = const {};
+  int _readDelay = 0;
   bool _busy = false;
   String? _authError;
   List<_Check> _checks = const [];
@@ -57,6 +58,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _load() async {
     _keyCtrl.text = await _settings.geminiKey();
     _modelCtrl.text = await _settings.geminiModel();
+    _readDelay = await _settings.readDelay();
     final c = await _settings.compression();
     _longSideCtrl.text = '${c.longSide}';
     _longReceiptCtrl.text = '${c.longReceiptSide}';
@@ -359,6 +361,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
               labelText: 'Backup models, in order (comma-separated)',
               helperText: 'Tried once each if the main model is busy. Leave empty to turn off.',
               border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<int>(
+            initialValue: _readDelay,
+            decoration: const InputDecoration(
+              labelText: 'Wait before reading a new photo',
+              border: OutlineInputBorder(),
+            ),
+            items: [
+              for (final s in const [0, 5, 10, 15, 30])
+                DropdownMenuItem(value: s, child: Text(s == 0 ? 'Don\'t wait (read straight away)' : '$s seconds')),
+            ],
+            onChanged: (v) async {
+              if (v == null) return;
+              setState(() => _readDelay = v);
+              await _settings.saveReadDelay(v);
+            },
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              'The time you have after snapping to add a message (e.g. "shared with Des") before the photo '
+              'is sent to the AI. Anything you type in that time goes in the same request, so it costs nothing '
+              'extra; the timer pauses while you type. With no wait, a detail added after the read has '
+              'started is applied as a second request. Saved as soon as you pick it.',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
           const SizedBox(height: 12),
