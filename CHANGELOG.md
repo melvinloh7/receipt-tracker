@@ -15,6 +15,9 @@ with no release of their own.
   has a "Paid by others" filter, and the Receipt Expenses sheet has a new
   "Paid by" column (Me, or the person's name). It only shows whom you owe;
   paying them back isn't tracked. "Shared with Des" still only splits the bill.
+- **Date check also catches impossible years.** A receipt read as 2020 (or a
+  year ahead) when you snapped it in 2026 gets the snap's year instead, then
+  the day/month check runs as before. Flagged as "AI guessed" like a swap.
 
 ## Build 39 · 9 Dec 2026
 - **The countdown is back, as a setting.** Settings → AI → "Wait before

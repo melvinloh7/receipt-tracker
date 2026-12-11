@@ -14,7 +14,8 @@ class DateCheck {
 
   final DateTime? date;
 
-  /// True when the day and month were swapped from what the AI returned.
+  /// True when the date was changed from what the AI returned (day and
+  /// month swapped, or an impossible year).
   final bool swapped;
 
   /// What the AI returned, when [swapped].
@@ -25,6 +26,17 @@ class DateCheck {
   /// [printed] is the date exactly as the receipt shows it, if the AI gave it.
   static DateCheck check(DateTime? parsed, String? printed, DateTime snappedAt) {
     if (parsed == null) return const DateCheck(null);
+    // A year two or more away from the snap (e.g. 2020 for "20" misread, or a
+    // year ahead) can't be a fresh receipt: use the snap's year, or the year
+    // before if that would be in the future.
+    final yearsOff = snappedAt.year - parsed.year;
+    if (yearsOff >= 2 || yearsOff < 0) {
+      var fixed = DateTime(snappedAt.year, parsed.month, parsed.day);
+      final limit = DateTime(snappedAt.year, snappedAt.month, snappedAt.day).add(const Duration(days: 2));
+      if (!fixed.isBefore(limit)) fixed = DateTime(snappedAt.year - 1, parsed.month, parsed.day);
+      final again = check(fixed, printed, snappedAt);
+      return DateCheck(again.date, swapped: true, original: parsed);
+    }
     final d = parsed.day, m = parsed.month;
     // Only an issue when both numbers could be a month, and they differ.
     if (d > 12 || d == m) return DateCheck(parsed);

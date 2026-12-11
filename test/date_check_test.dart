@@ -52,4 +52,21 @@ void main() {
   test('no date stays no date', () {
     expect(DateCheck.check(null, '12/06/2026', snapped).date, isNull);
   });
+
+  test('a misread year 2020 becomes the snap year', () {
+    final r = DateCheck.check(DateTime(2020, 12, 3), '03/12/20', DateTime(2026, 12, 3, 17));
+    expect(r.swapped, isTrue);
+    expect(r.date, DateTime(2026, 12, 3));
+  });
+
+  test('wrong year and swapped month together', () {
+    // 07/12/20 read as 2020-12-07 is fine apart from the year.
+    final r = DateCheck.check(DateTime(2020, 7, 12), '07/12/20', DateTime(2026, 12, 9, 10));
+    expect(r.date, DateTime(2026, 12, 7));
+  });
+
+  test('last year is allowed (a December receipt snapped in January)', () {
+    final r = DateCheck.check(DateTime(2026, 12, 28), '28/12/2026', DateTime(2027, 1, 3));
+    expect(r.swapped, isFalse);
+  });
 }

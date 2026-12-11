@@ -96,8 +96,8 @@ Rules:
         draft.date = check.date;
         draft.inferred.add('date');
         final o = check.original!;
-        final note = 'Read the date ${_printedDate ?? ''} as ${_day(check.date!)} (day first), '
-            'nearest to when you snapped it, not ${_day(o)}.'.replaceAll('  ', ' ');
+        final note = 'Read the date ${_printedDate ?? ''} as ${_day(check.date!)}, '
+            'the reading nearest to when you snapped it, not ${_day(o)}.'.replaceAll('  ', ' ');
         draft.notesForUser = [?draft.notesForUser, note].join(' ');
       }
     }
