@@ -4,10 +4,10 @@ What changed in each build of the Receipts app. The newest is at the top.
 Download any build from the repo's Releases page and install it over the
 current app; your data stays.
 
-Builds not listed (3–6, 13, 15, 17, 19, 30, 31, 33, 35, 36, 38, 40) were repeat, failed or test builds
+Builds not listed (3–6, 13, 15, 17, 19, 30, 31, 33, 35, 36, 38, 40, 41) were repeat, failed or test builds
 with no release of their own.
 
-## Build 41 · 11 Dec 2026
+## Build 42 · 11 Dec 2026
 - **Paid by me (or not).** Every transaction is paid by you unless you say
   otherwise: tell the chat "paid by Des" (or "Des paid"), or turn off "Paid by
   me" on the edit screen and pick who paid. The card then says "Paid by Des ·
