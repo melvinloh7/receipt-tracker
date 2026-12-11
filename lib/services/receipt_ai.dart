@@ -28,6 +28,7 @@ Reply with JSON only, exactly these keys:
   "currency": ISO 4217 code,
   "card_last4": "1234" or null,
   "who": [names],
+  "paid_by": name or null,
   "split": "even" or {"Name": amount, ...},
   "inferred": [field names],
   "notes_for_user": string or null
@@ -44,6 +45,7 @@ Rules:
 - card_last4: only the last 4 digits of a card number actually printed on the receipt (e.g. "**** 7558"). Otherwise null.
 - who: always start with "Self" unless the note says Mel did not take part. Add anyone the note says shared it ("shared with Des" -> ["Self", "Des"]). Match names to this list when they fit, using its spelling: ${jsonEncode(people)}.
 - split: "even" unless the note gives amounts per person (e.g. "Des pays 40, rest mine" -> {"Des": 40, "Self": <rest>}).
+- paid_by: null (Mel paid) unless the note or correction says someone else paid, e.g. "paid by Des", "Des paid", "Des's card", "on Des". Then that person's name, matched to the list above. Paying is not the same as sharing: "shared with Des" changes who, not paid_by; "Des paid" alone does not add Des to who. A card number on the receipt never decides paid_by. "I paid" or "paid by me" means null.
 - inferred: list every field ("date", "description", "category", "amount", "who", "card_last4") that you guessed rather than read clearly on the receipt or were told in the note. Include "category" unless it is obvious from the merchant. Include "amount" if the total was hard to read or ambiguous.
 - notes_for_user: one short sentence only when something needs Mel's attention; otherwise null.
 ''';
@@ -103,6 +105,15 @@ Rules:
   }
 
   String? _printedDate;
+
+  /// Someone else who paid, spelled as in your people list; null for you.
+  static String? _paidBy(Object? raw, List<String> people) {
+    final name = raw?.toString().trim() ?? '';
+    if (name.isEmpty) return null;
+    final lower = name.toLowerCase();
+    if (const {'self', 'me', 'mel', 'i', 'null', 'none'}.contains(lower)) return null;
+    return people.firstWhere((p) => p.toLowerCase() == lower, orElse: () => name);
+  }
 
   static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   static String _day(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
@@ -187,6 +198,7 @@ Rules:
       currency: currency == null || currency.length != 3 ? 'SGD' : currency,
       cardLast4: card,
       who: who,
+      paidBy: _paidBy(j['paid_by'], people),
       customSplit: split,
       inferred: inferred,
       notesForUser: (j['notes_for_user'] as String?)?.trim(),

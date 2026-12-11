@@ -334,7 +334,72 @@ class _ExpenseEditorState extends State<ExpenseEditor> {
             _changed(ExpenseDraft.fieldCard);
           },
         ),
+        const SizedBox(height: 6),
+        _paidBySection(d),
       ],
     );
+  }
+
+  /// "Paid by me", on unless someone else paid; off marks whom you owe.
+  Widget _paidBySection(ExpenseDraft d) {
+    final mine = d.paidBy == null;
+    final candidates = <String>[
+      for (final w in d.who)
+        if (w != 'Self') w,
+      for (final p in widget.people)
+        if (!d.who.any((w) => w.toLowerCase() == p.toLowerCase())) p,
+      if (d.paidBy != null && d.paidBy != 'Someone else' &&
+          !d.who.contains(d.paidBy) && !widget.people.contains(d.paidBy))
+        d.paidBy!,
+    ];
+    void set(String? name) {
+      setState(() => d.paidBy = name);
+      _changed('paid_by');
+    }
+
+    Future<void> someoneNew() async {
+      final ctrl = TextEditingController();
+      final name = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Who paid?'),
+          content: TextField(
+            controller: ctrl,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(hintText: 'Name'),
+            onSubmitted: (v) => Navigator.pop(context, v),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(context, ctrl.text), child: const Text('OK')),
+          ],
+        ),
+      );
+      final n = name?.trim() ?? '';
+      if (n.isNotEmpty) set(n);
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Paid by me'),
+        subtitle: Text(mine
+            ? 'Turn off if someone else paid and you owe them.'
+            : 'You owe ${d.paidBy} for this. Repayments aren\'t tracked.'),
+        value: mine,
+        onChanged: (v) => set(v ? null : (candidates.isEmpty ? 'Someone else' : candidates.first)),
+      ),
+      if (!mine)
+        Wrap(spacing: 8, runSpacing: 4, children: [
+          for (final p in candidates)
+            ChoiceChip(
+              label: Text(p),
+              selected: d.paidBy?.toLowerCase() == p.toLowerCase(),
+              onSelected: (_) => set(p),
+            ),
+          ActionChip(avatar: const Icon(Icons.person_add_alt, size: 18), label: const Text('Someone new…'), onPressed: someoneNew),
+        ]),
+    ]);
   }
 }

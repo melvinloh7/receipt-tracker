@@ -20,6 +20,7 @@ class Expense {
     List<String>? who,
     this.split,
     this.paidWith,
+    this.paidBy,
     this.status = 'Needs review',
     List<String>? inferred,
     this.driveFileId,
@@ -55,6 +56,10 @@ class Expense {
   List<String> who;
   String? split;
   String? paidWith;
+
+  /// Who paid, when it wasn't you (e.g. "Des"). Null means you paid.
+  /// Just a marker of whom you owe; repayments aren't tracked.
+  String? paidBy;
 
   /// "Needs review" or "Reviewed".
   String status;
@@ -93,6 +98,7 @@ class Expense {
         'who': jsonEncode(who),
         'split': split,
         'paid_with': paidWith,
+        'paid_by': paidBy,
         'status': status,
         'inferred': jsonEncode(inferred),
         'drive_file_id': driveFileId,
@@ -133,6 +139,7 @@ class Expense {
         who: _list(m['who']),
         split: m['split'] as String?,
         paidWith: m['paid_with'] as String?,
+        paidBy: m['paid_by'] as String?,
         status: (m['status'] as String?) ?? 'Needs review',
         inferred: _list(m['inferred']),
         driveFileId: m['drive_file_id'] as String?,

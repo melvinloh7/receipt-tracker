@@ -30,6 +30,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
   final _search = TextEditingController();
   String? _category; // '' = missing category
   String? _person;
+  bool _paidByOthers = false;
   int? _selectedBar;
 
   @override
@@ -101,10 +102,11 @@ class _SpendingScreenState extends State<SpendingScreen> {
     if (_category != null) {
       if (_category == '' ? e.category != null : e.category != _category) return false;
     }
-    if (_person != null && !e.who.contains(_person)) return false;
+    if (_person != null && !e.who.contains(_person) && e.paidBy != _person) return false;
+    if (_paidByOthers && e.paidBy == null) return false;
     final q = _search.text.trim().toLowerCase();
     if (q.isNotEmpty) {
-      final hay = [e.description, e.merchant ?? '', e.category ?? '', e.notes ?? '', e.aiNote ?? '', e.who.join(' '), e.paidWith ?? '']
+      final hay = [e.description, e.merchant ?? '', e.category ?? '', e.notes ?? '', e.aiNote ?? '', e.who.join(' '), e.paidWith ?? '', e.paidBy ?? '']
           .join(' ')
           .toLowerCase();
       if (!hay.contains(q)) return false;
@@ -196,7 +198,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
     final selected = _selectedBar != null && _selectedBar! < values.length ? _selectedBar : null;
 
     final categories = {for (final e in all) if (e.category != null) e.category!}.toList()..sort();
-    final people = {for (final e in all) ...e.who}.where((p) => p != 'Self').toList()..sort();
+    final people = {for (final e in all) ...e.who, for (final e in all) ?e.paidBy}.where((p) => p != 'Self').toList()..sort();
 
     return SafeArea(
       bottom: false,
@@ -263,6 +265,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
                     final v = await _pick<String>('Shared with', [(null, 'Anyone'), for (final p in people) (p, p)], _person);
                     if (mounted) setState(() => _person = v);
                   }),
+                _chip(c, 'Paid by others', _paidByOthers, () => setState(() => _paidByOthers = !_paidByOthers), dropdown: false),
                 _chip(c, switch (_sort) { _Sort.newest => 'Newest first', _Sort.oldest => 'Oldest first', _Sort.amount => 'Largest first' }, false, () async {
                   final v = await _pick<_Sort>('Sort', const [(_Sort.newest, 'Newest first'), (_Sort.oldest, 'Oldest first'), (_Sort.amount, 'Largest first')], _sort);
                   if (mounted && v != null) setState(() => _sort = v);
@@ -460,7 +463,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
     );
   }
 
-  Widget _chip(AppColors c, String label, bool active, VoidCallback onTap) => Padding(
+  Widget _chip(AppColors c, String label, bool active, VoidCallback onTap, {bool dropdown = true}) => Padding(
         padding: const EdgeInsets.only(right: 6),
         child: Material(
           color: active ? c.chip : c.card,
@@ -474,7 +477,7 @@ class _SpendingScreenState extends State<SpendingScreen> {
               alignment: Alignment.center,
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text(label, style: TextStyle(fontSize: 13, color: active ? c.chipInk : c.ink, fontWeight: FontWeight.w500)),
-                Icon(Icons.arrow_drop_down, size: 18, color: active ? c.chipInk : c.muted),
+                if (dropdown) Icon(Icons.arrow_drop_down, size: 18, color: active ? c.chipInk : c.muted),
               ]),
             ),
           ),
@@ -526,15 +529,16 @@ class _Row extends StatelessWidget {
       if (!reading && e.inferred.isNotEmpty && e.status == 'Needs review') 'AI guessed ${e.inferred.length == 1 ? 'a field' : 'some fields'}',
     ];
     final split = e.who.length > 1 ? 'split ${e.who.length}' : null;
+    final paidBy = e.paidBy == null ? null : 'paid by ${e.paidBy}';
     String subtitle;
     var warn = false;
     if (reading) {
       subtitle = (e.aiNote ?? '').isEmpty ? 'Saved; the AI is reading it' : 'Note: ${e.aiNote}';
     } else if (review && problems.isNotEmpty) {
-      subtitle = [problems.first, ?split].join(' · ');
+      subtitle = [problems.first, ?split, ?paidBy].join(' · ');
       warn = true;
     } else {
-      subtitle = [e.category ?? 'No category', ?split, if (review && e.date != null) formatShortDate(e.dateValue!)].join(' · ');
+      subtitle = [e.category ?? 'No category', ?split, ?paidBy, if (review && e.date != null) formatShortDate(e.dateValue!)].join(' · ');
     }
 
     final share = e.myShare ?? e.amount;

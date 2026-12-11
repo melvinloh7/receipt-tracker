@@ -13,6 +13,7 @@ class ExpenseDraft {
     this.amount,
     this.currency = 'SGD',
     this.cardLast4,
+    this.paidBy,
     List<String>? who,
     this.customSplit,
     Set<String>? inferred,
@@ -33,6 +34,9 @@ class ExpenseDraft {
 
   /// Last 4 digits printed on the receipt, if any.
   String? cardLast4;
+
+  /// Who paid, when it wasn't you. Null means you paid.
+  String? paidBy;
 
   /// People sharing the bill. "Self" is you.
   List<String> who;
@@ -104,6 +108,7 @@ class ExpenseDraft {
         'currency': currency,
         'card_last4': cardLast4,
         'who': who,
+        'paid_by': paidBy,
         'split': customSplit ?? 'even',
         'inferred': inferred.toList(),
       };
@@ -124,6 +129,7 @@ class ExpenseDraft {
       amount: e.amount,
       currency: e.currency,
       cardLast4: e.paidWith,
+      paidBy: e.paidBy,
       who: e.who.isEmpty ? ['Self'] : List.of(e.who),
       customSplit: split,
       inferred: Set.of(e.inferred),
@@ -142,6 +148,7 @@ class ExpenseDraft {
       ..amountSgd = currency == 'SGD' ? amount : null
       ..myShare = myShare
       ..paidWith = cardLast4
+      ..paidBy = (paidBy == null || paidBy!.trim().isEmpty) ? null : paidBy!.trim()
       ..who = List.of(who)
       ..split = customSplit == null ? 'even' : jsonEncode(customSplit)
       ..inferred = inferred.toList()

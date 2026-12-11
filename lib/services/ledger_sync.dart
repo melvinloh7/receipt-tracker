@@ -16,13 +16,16 @@ class LedgerSync {
   LedgerSync._();
 
   static const _tab = 'Expenses';
-  static const _lastCol = 'R'; // 18 columns, A to R
+  static const _lastCol = 'S'; // 19 columns, A to S
 
   static const header = [
     'ID', 'Date', 'Description', 'Merchant', 'Category', 'Amount', 'Currency',
     'Amount (SGD)', 'My share (SGD)', 'Who', 'Split', 'Card last 4', 'Status',
-    'AI-inferred fields', 'Photo link', 'Notes', 'Created', 'Updated',
+    'AI-inferred fields', 'Photo link', 'Notes', 'Created', 'Updated', 'Paid by',
   ];
+
+  /// The header row is rewritten once per app run, so new columns get titles.
+  static bool _headerDone = false;
 
   static Timer? _debounce;
   static bool _running = false;
@@ -82,6 +85,7 @@ class LedgerSync {
       e.notes ?? '',
       e.createdAt.toIso8601String().substring(0, 19).replaceFirst('T', ' '),
       e.updatedAt.toIso8601String().substring(0, 19).replaceFirst('T', ' '),
+      e.paidBy ?? 'Me',
     ];
   }
 
@@ -135,7 +139,9 @@ class LedgerSync {
           final rows = await _rowsById();
 
           // Existing rows: update in place. New ones: append.
-          final updates = <Map<String, Object>>[];
+          final updates = <Map<String, Object>>[
+            if (!_headerDone) {'range': '$_tab!A1:${_lastCol}1', 'values': [header]},
+          ];
           final appends = <List<Object>>[];
           for (final e in pending) {
             final n = rows[e.id];
@@ -152,6 +158,7 @@ class LedgerSync {
               body: jsonEncode({'valueInputOption': 'RAW', 'data': updates}),
             );
             if (r.statusCode != 200) _fail('Updating the expenses sheet', r);
+            _headerDone = true;
           }
           if (appends.isNotEmpty) {
             final r = await http.post(
@@ -256,6 +263,7 @@ class LedgerSync {
         notes: col(15).isEmpty ? null : col(15),
         createdAt: DateTime.tryParse(col(16).replaceFirst(' ', 'T')),
         updatedAt: DateTime.tryParse(col(17).replaceFirst(' ', 'T')),
+        paidBy: col(18).isEmpty || col(18) == 'Me' ? null : col(18),
       ));
       added++;
     }

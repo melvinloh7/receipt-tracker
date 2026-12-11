@@ -287,6 +287,7 @@ class _ChatScreenState extends State<ChatScreen> {
       if (d.amount != null) '${d.currency == 'SGD' ? 'S\$' : '${d.currency} '}${money(d.amount!)}',
       if (d.who.length > 1 && d.myShare != null) 'my share ${money(d.myShare!)}',
       if (d.date != null) formatShortDate(d.date!),
+      if (d.paidBy != null) 'paid by ${d.paidBy}',
     ];
     return parts.join(' · ');
   }
@@ -920,6 +921,19 @@ class _ReceiptCard extends StatelessWidget {
                 child: Text('${s.key} ${money(s.value)}',
                     style: TextStyle(fontSize: 12, color: c.chipInk, fontWeight: FontWeight.w500)),
               ),
+          ]),
+        ],
+        if (d.paidBy != null) ...[
+          const SizedBox(height: 10),
+          Row(children: [
+            Icon(Icons.handshake_outlined, size: 16, color: c.chipInk),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'Paid by ${d.paidBy} · you owe ${(split ? d.myShare : d.amount) == null ? 'your share' : '${_cur(d.currency)}${money((split ? d.myShare : d.amount)!)}'}',
+                style: TextStyle(fontSize: 13, color: c.chipInk, fontWeight: FontWeight.w600),
+              ),
+            ),
           ]),
         ],
         if (guessed.isNotEmpty) ...[

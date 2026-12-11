@@ -20,7 +20,7 @@ class Db {
     final path = p.join(await getDatabasesPath(), 'receipts.db');
     final db = await openDatabase(
       path,
-      version: 3,
+      version: 4,
       onUpgrade: (db, from, to) async {
         if (from < 2) {
           await db.execute("ALTER TABLE expenses ADD COLUMN ai_state TEXT NOT NULL DEFAULT 'none'");
@@ -30,6 +30,9 @@ class Db {
         if (from < 3) {
           await db.execute("ALTER TABLE expenses ADD COLUMN sync_state TEXT NOT NULL DEFAULT 'pending'");
           await db.execute('CREATE TABLE IF NOT EXISTS deletions (id TEXT PRIMARY KEY)');
+        }
+        if (from < 4) {
+          await db.execute('ALTER TABLE expenses ADD COLUMN paid_by TEXT');
         }
       },
       onCreate: (db, version) async {
@@ -47,6 +50,7 @@ class Db {
             who TEXT,
             split TEXT,
             paid_with TEXT,
+            paid_by TEXT,
             status TEXT NOT NULL DEFAULT 'Needs review',
             inferred TEXT,
             drive_file_id TEXT,

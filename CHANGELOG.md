@@ -4,8 +4,17 @@ What changed in each build of the Receipts app. The newest is at the top.
 Download any build from the repo's Releases page and install it over the
 current app; your data stays.
 
-Builds not listed (3–6, 13, 15, 17, 19, 30, 31, 33, 35, 36, 38) were repeat, failed or test builds
+Builds not listed (3–6, 13, 15, 17, 19, 30, 31, 33, 35, 36, 38, 40) were repeat, failed or test builds
 with no release of their own.
+
+## Build 41 · 11 Dec 2026
+- **Paid by me (or not).** Every transaction is paid by you unless you say
+  otherwise: tell the chat "paid by Des" (or "Des paid"), or turn off "Paid by
+  me" on the edit screen and pick who paid. The card then says "Paid by Des ·
+  you owe S$62.14" (your share), Spending shows "paid by Des" on the row and
+  has a "Paid by others" filter, and the Receipt Expenses sheet has a new
+  "Paid by" column (Me, or the person's name). It only shows whom you owe;
+  paying them back isn't tracked. "Shared with Des" still only splits the bill.
 
 ## Build 39 · 9 Dec 2026
 - **The countdown is back, as a setting.** Settings → AI → "Wait before
