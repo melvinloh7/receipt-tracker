@@ -69,4 +69,14 @@ void main() {
     final r = DateCheck.check(DateTime(2026, 12, 28), '28/12/2026', DateTime(2027, 1, 3));
     expect(r.swapped, isFalse);
   });
+
+  test('last year read for a receipt from yesterday becomes this year', () {
+    final r = DateCheck.check(DateTime(2025, 12, 13), '13/12/25', DateTime(2026, 12, 14, 11));
+    expect(r.date, DateTime(2026, 12, 13));
+  });
+
+  test('a receipt from last spring keeps last year', () {
+    final r = DateCheck.check(DateTime(2025, 4, 20), '20/04/2025', DateTime(2026, 12, 14));
+    expect(r.swapped, isFalse);
+  });
 }

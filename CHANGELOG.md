@@ -4,8 +4,24 @@ What changed in each build of the Receipts app. The newest is at the top.
 Download any build from the repo's Releases page and install it over the
 current app; your data stays.
 
-Builds not listed (3–6, 13, 15, 17, 19, 30, 31, 33, 35, 36, 38, 40, 41) were repeat, failed or test builds
+Builds not listed (3–6, 13, 15, 17, 19, 30, 31, 33, 35, 36, 38, 40, 41, 43) were repeat, failed or test builds
 with no release of their own.
+
+## Build 44 · 15 Dec 2026
+- **Dates show the year.** The edit screen always shows it ("Wed, 14 Dec
+  2016"), and lists and cards add it when it isn't this year. A date from
+  another year (and more than two months back) is outlined in amber with "Not
+  this year: is 2016 right?", to catch typos.
+- **Today button in the calendar.** Tap the date, then Today to jump to and
+  pick today. The calendar shows the full date with the year on top.
+- **Fixed: receipts with old dates couldn't be opened in the calendar.** It only
+  went back to 2021; it now goes back to 2000, or further for an older date.
+- **All in Spending:** a span of more than two years now shows one bar per
+  year instead of hundreds of hair-thin monthly bars.
+- **"Filters on" bar in Spending,** with Clear, so a leftover search or filter
+  can't quietly hide receipts.
+- **Date check: last year misread for a recent receipt** (13/12/25 snapped on
+  14 Dec 2026) now becomes this year.
 
 ## Build 42 · 11 Dec 2026
 - **Paid by me (or not).** Every transaction is paid by you unless you say

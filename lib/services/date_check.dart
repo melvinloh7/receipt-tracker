@@ -30,6 +30,15 @@ class DateCheck {
     // year ahead) can't be a fresh receipt: use the snap's year, or the year
     // before if that would be in the future.
     final yearsOff = snappedAt.year - parsed.year;
+    // Last year, but the same day this year is within the past six weeks:
+    // almost certainly a misread year (13/12/25 snapped on 14 Dec 2026).
+    final thisYear = DateTime(snappedAt.year, parsed.month, parsed.day);
+    final recent = !thisYear.isAfter(snappedAt.add(const Duration(days: 1))) &&
+        snappedAt.difference(thisYear).inDays <= 42;
+    if (yearsOff == 1 && recent) {
+      final again = check(thisYear, printed, snappedAt);
+      return DateCheck(again.date, swapped: true, original: parsed);
+    }
     if (yearsOff >= 2 || yearsOff < 0) {
       var fixed = DateTime(snappedAt.year, parsed.month, parsed.day);
       final limit = DateTime(snappedAt.year, snappedAt.month, snappedAt.day).add(const Duration(days: 2));

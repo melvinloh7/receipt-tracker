@@ -57,6 +57,9 @@ class _SpendingScreenState extends State<SpendingScreen> {
   }
 
   DateTime _when(Expense e) => e.dateValue ?? e.createdAt;
+
+  bool get _filtersOn =>
+      _search.text.trim().isNotEmpty || _category != null || _person != null || _paidByOthers;
   bool _isReading(Expense e) => e.aiState == AiState.reading;
   bool _toReview(Expense e) =>
       !_isReading(e) && (e.aiState == AiState.failed || e.status == 'Needs review');
@@ -139,6 +142,14 @@ class _SpendingScreenState extends State<SpendingScreen> {
         if (_range == _Range.all && logged.isNotEmpty) {
           final first = logged.map(_when).reduce((a, b) => a.isBefore(b) ? a : b);
           months = math.max(1, (t.year - first.year) * 12 + t.month - first.month + 1);
+        }
+        if (months > 24) {
+          // Many years: one bar per year, so the chart stays readable.
+          final firstYear = logged.map(_when).reduce((a, b) => a.isBefore(b) ? a : b).year;
+          for (var y = firstYear; y <= t.year; y++) {
+            out.add(('$y', DateTime(y), DateTime(y + 1)));
+          }
+          break;
         }
         for (var i = months - 1; i >= 0; i--) {
           final start = DateTime(t.year, t.month - i, 1);
@@ -272,6 +283,30 @@ class _SpendingScreenState extends State<SpendingScreen> {
                 }),
               ]),
             ),
+            if (_filtersOn) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
+                decoration: BoxDecoration(color: c.chip, borderRadius: BorderRadius.circular(10)),
+                child: Row(children: [
+                  Icon(Icons.filter_alt_outlined, size: 16, color: c.chipInk),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text('Filters on: some receipts are hidden',
+                        style: TextStyle(fontSize: 13, color: c.chipInk, fontWeight: FontWeight.w500)),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _search.clear();
+                      _category = null;
+                      _person = null;
+                      _paidByOthers = false;
+                    }),
+                    child: const Text('Clear'),
+                  ),
+                ]),
+              ),
+            ],
             const SizedBox(height: 12),
             if (review.isNotEmpty) ...[
               _reviewCard(c, review),

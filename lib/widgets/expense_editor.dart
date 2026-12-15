@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../data/draft.dart';
+import '../ui/theme.dart';
+import 'date_picker.dart';
 import 'split_sheet.dart';
 
 /// The editable expense card. Fields the AI guessed are marked amber; missing
@@ -75,13 +77,7 @@ class _ExpenseEditorState extends State<ExpenseEditor> {
   }
 
   Future<void> _pickDate() async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: widget.draft.date ?? now,
-      firstDate: DateTime(now.year - 5),
-      lastDate: DateTime(now.year + 1),
-    );
+    final picked = await pickDate(context, widget.draft.date);
     if (picked == null) return;
     widget.draft.date = picked;
     _changed(ExpenseDraft.fieldDate);
@@ -153,7 +149,10 @@ class _ExpenseEditorState extends State<ExpenseEditor> {
 
     final dateMissing = d.missingDate;
     final dateGuess = guessed.contains(ExpenseDraft.fieldDate);
-    final dateColor = dateMissing ? error : (dateGuess ? _amber : theme.colorScheme.outline);
+    final oddYear = !dateMissing &&
+        d.date!.year != DateTime.now().year &&
+        DateTime.now().difference(d.date!).inDays > 60;
+    final dateColor = dateMissing ? error : (dateGuess || oddYear ? _amber : theme.colorScheme.outline);
 
     final share = d.myShare;
     final splitText = d.who.length <= 1
@@ -186,15 +185,19 @@ class _ExpenseEditorState extends State<ExpenseEditor> {
               labelText: 'Date',
               border: const OutlineInputBorder(),
               enabledBorder: OutlineInputBorder(
-                borderSide: BorderSide(color: dateColor, width: dateMissing || dateGuess ? 1.6 : 1),
+                borderSide: BorderSide(color: dateColor, width: dateMissing || dateGuess || oddYear ? 1.6 : 1),
               ),
-              helperText: dateMissing ? 'Missing date · tap to set' : (dateGuess ? 'AI guess, please check' : null),
+              helperText: dateMissing
+                  ? 'Missing date · tap to set'
+                  : (dateGuess
+                      ? 'AI guess, please check'
+                      : (oddYear ? 'Not this year: is ${d.date!.year} right?' : null)),
               helperStyle: TextStyle(color: dateColor),
               isDense: true,
               suffixIcon: const Icon(Icons.event_outlined),
             ),
             child: Text(
-              dateMissing ? 'Missing date' : MaterialLocalizations.of(context).formatMediumDate(d.date!),
+              dateMissing ? 'Missing date' : formatLongDate(d.date!),
               style: dateMissing ? TextStyle(color: error) : null,
             ),
           ),

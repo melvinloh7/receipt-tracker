@@ -11,6 +11,7 @@ import '../services/camera_service.dart';
 import '../services/chat_session.dart';
 import '../services/settings_store.dart';
 import '../ui/theme.dart';
+import '../widgets/date_picker.dart';
 import '../widgets/duplicate_banner.dart';
 import 'receipt_screen.dart';
 
@@ -130,13 +131,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _pickDate(ChatEntry e) async {
-    final now = DateTime.now();
-    final d = await showDatePicker(
-      context: context,
-      initialDate: e.draft?.date ?? now,
-      firstDate: DateTime(now.year - 5),
-      lastDate: DateTime(now.year + 1),
-    );
+    final d = await pickDate(context, e.draft?.date);
     if (d != null) _session.setDate(e, d);
   }
 

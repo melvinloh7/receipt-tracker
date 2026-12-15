@@ -166,5 +166,12 @@ String formatDay(DateTime d, {DateTime? now}) {
   return '${_days[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]}';
 }
 
-/// "Sat, 29 Nov" style without Today/Yesterday.
-String formatShortDate(DateTime d) => '${_days[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]}';
+/// "Sat, 29 Nov" without Today/Yesterday; the year is added when it isn't
+/// this year ("Wed, 14 Dec 2016").
+String formatShortDate(DateTime d, {DateTime? now}) {
+  final base = '${_days[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]}';
+  return d.year == (now ?? DateTime.now()).year ? base : '$base ${d.year}';
+}
+
+/// "Wed, 14 Dec 2016": always with the year (date fields and the picker).
+String formatLongDate(DateTime d) => '${_days[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]} ${d.year}';

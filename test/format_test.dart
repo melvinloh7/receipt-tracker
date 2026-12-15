@@ -19,4 +19,11 @@ void main() {
     expect(money(62.14), '62.14');
     expect(money(1234567), '1,234,567.00');
   });
+
+  test('dates show the year when it is not this year', () {
+    final now = DateTime(2026, 12, 15);
+    expect(formatShortDate(DateTime(2026, 12, 14), now: now), 'Mon, 14 Dec');
+    expect(formatShortDate(DateTime(2016, 12, 14), now: now), 'Wed, 14 Dec 2016');
+    expect(formatLongDate(DateTime(2016, 12, 14)), 'Wed, 14 Dec 2016');
+  });
 }
