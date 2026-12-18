@@ -240,7 +240,8 @@ class _ChatScreenState extends State<ChatScreen> {
                 entry: e,
                 draft: d,
                 onEdit: () => _openEdit(e),
-                onLogIt: () => _session.logIt(e),
+                onReviewed: () => _session.markReviewed(e),
+                onAccept: (f) => _session.acceptGuess(e, f),
                 onToday: () => _session.setDate(e, DateTime.now()),
                 onPickDate: () => _pickDate(e),
                 onPickCategory: () => _pickCategory(e),
@@ -779,7 +780,8 @@ class _ReceiptCard extends StatelessWidget {
     required this.entry,
     required this.draft,
     required this.onEdit,
-    required this.onLogIt,
+    required this.onReviewed,
+    required this.onAccept,
     required this.onToday,
     required this.onPickDate,
     required this.onPickCategory,
@@ -788,7 +790,8 @@ class _ReceiptCard extends StatelessWidget {
 
   final ChatEntry entry;
   final ExpenseDraft draft;
-  final VoidCallback onEdit, onLogIt, onToday, onPickDate, onPickCategory;
+  final VoidCallback onEdit, onReviewed, onToday, onPickDate, onPickCategory;
+  final void Function(String field) onAccept;
   final void Function(Widget preview) onLongPress;
 
   String _cur(String currency) => currency == 'SGD' ? 'S\$' : '$currency ';
@@ -864,7 +867,7 @@ class _ReceiptCard extends StatelessWidget {
         boxShadow: const [BoxShadow(color: Color(0x0F0E1116), blurRadius: 2, offset: Offset(0, 1))],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (!entry.closed && d.needsReview)
+        if (d.needsReview)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(children: [
@@ -935,8 +938,16 @@ class _ReceiptCard extends StatelessWidget {
           const SizedBox(height: 10),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final f in guessed)
-              DottedChip(label: guessLabel(f), color: c.reviewInk),
+              GestureDetector(
+                onTap: forPreview ? null : () => onAccept(f),
+                child: DottedChip(label: guessLabel(f), color: c.reviewInk, icon: Icons.check_rounded),
+              ),
           ]),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('Tap a guess if it\'s right, or Edit details to change it.',
+                style: TextStyle(fontSize: 12, color: c.muted)),
+          ),
         ],
         if (d.missingDate) warn(Icons.calendar_today_outlined, 'Missing date', 'Today?', onToday, onLong: onPickDate),
         if (d.missingDate)
@@ -950,17 +961,20 @@ class _ReceiptCard extends StatelessWidget {
           ),
         if (d.missingCategory) warn(Icons.sell_outlined, 'Missing category', 'Choose', onPickCategory),
         if (d.missingAmount) warn(Icons.attach_money, 'Missing amount', 'Edit', onEdit),
+        if (d.missingDate || d.missingCategory || d.missingAmount)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text('Fill in what\'s missing, then tap Reviewed.', style: TextStyle(fontSize: 12, color: c.muted)),
+          ),
         const SizedBox(height: 10),
-        if (entry.closed)
+        if (!d.needsReview)
           Row(children: [
-            Icon(Icons.check_rounded, size: 16, color: d.needsReview ? c.reviewInk : c.good),
+            Icon(Icons.check_rounded, size: 16, color: c.good),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                d.needsReview
-                    ? 'Saved · to review'
-                    : 'Logged · ${d.date == null ? 'no date' : formatDay(d.date!)}',
-                style: TextStyle(fontSize: 13, color: d.needsReview ? c.reviewInk : c.good, fontWeight: FontWeight.w500),
+                'Reviewed · ${d.date == null ? 'no date' : formatDay(d.date!)}',
+                style: TextStyle(fontSize: 13, color: c.good, fontWeight: FontWeight.w500),
               ),
             ),
             OutlinedButton.icon(
@@ -978,15 +992,16 @@ class _ReceiptCard extends StatelessWidget {
         else
           Row(children: [
             Expanded(
-              child: FilledButton(
-                onPressed: forPreview ? null : onLogIt,
+              child: FilledButton.icon(
+                onPressed: forPreview || d.missingDate || d.missingCategory || d.missingAmount ? null : onReviewed,
+                icon: const Icon(Icons.check_rounded, size: 18),
                 style: FilledButton.styleFrom(
                   backgroundColor: c.primaryBtn,
                   foregroundColor: c.primaryBtnInk,
                   minimumSize: const Size(0, 44),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                child: const Text('Log it', style: TextStyle(fontWeight: FontWeight.w600)),
+                label: const Text('Reviewed', style: TextStyle(fontWeight: FontWeight.w600)),
               ),
             ),
             const SizedBox(width: 8),
@@ -1021,9 +1036,10 @@ class _ReceiptCard extends StatelessWidget {
 
 /// A chip with a dashed outline: a field the AI guessed.
 class DottedChip extends StatelessWidget {
-  const DottedChip({super.key, required this.label, required this.color});
+  const DottedChip({super.key, required this.label, required this.color, this.icon});
   final String label;
   final Color color;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -1031,7 +1047,10 @@ class DottedChip extends StatelessWidget {
       painter: _DashedBorder(color),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        child: Text(label, style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w500)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(label, style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w500)),
+          if (icon != null) ...[const SizedBox(width: 4), Icon(icon, size: 14, color: color)],
+        ]),
       ),
     );
   }

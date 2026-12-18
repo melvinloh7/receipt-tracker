@@ -390,6 +390,31 @@ class ChatSession extends ChangeNotifier {
     _changed();
   }
 
+  /// "Reviewed": accepts any remaining AI guesses and marks the transaction
+  /// reviewed, the same as Mark reviewed on the edit screen.
+  Future<void> markReviewed(ChatEntry entry) async {
+    final id = entry.id, d = entry.draft;
+    if (id == null || d == null || d.missingDate || d.missingCategory || d.missingAmount) return;
+    d.inferred.clear();
+    entry.closed = true;
+    entry.dirty = false;
+    _changed();
+    final e = await Db.instance.get(id);
+    if (e != null) await Receipts.saveEdits(e, d, markReviewed: true);
+  }
+
+  /// Tapping one "AI guessed" chip: that field is confirmed as it is. When
+  /// nothing is left to check, the transaction becomes reviewed by itself.
+  Future<void> acceptGuess(ChatEntry entry, String field) async {
+    final d = entry.draft;
+    if (d == null) return;
+    d.confirm(field);
+    entry.dirty = true;
+    if (!d.needsReview) entry.closed = true;
+    _changed();
+    await saveEdits(entry);
+  }
+
   /// Stop fixing the open card; the next message is a new expense.
   void startNew() {
     final a = openCard;

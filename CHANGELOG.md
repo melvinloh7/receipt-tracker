@@ -4,8 +4,18 @@ What changed in each build of the Receipts app. The newest is at the top.
 Download any build from the repo's Releases page and install it over the
 current app; your data stays.
 
-Builds not listed (3–6, 13, 15, 17, 19, 30, 31, 33, 35, 36, 38, 40, 41, 43) were repeat, failed or test builds
+Builds not listed (3–6, 13, 15, 17, 19, 30, 31, 33, 35, 36, 38, 40, 41, 43, 45) were repeat, failed or test builds
 with no release of their own.
+
+## Build 46 · 18 Dec 2026
+- **Review in the chat.** A card that needs checking now has a **Reviewed**
+  button instead of "Log it" (a photo is saved the moment you snap it, so
+  logging was an extra step). Once nothing is missing, one tap accepts any
+  remaining AI guesses and marks it reviewed, like Mark reviewed on the edit
+  screen. While the date, category or amount is missing, the button waits.
+- **Tap a guess to confirm it.** Each "AI guessed" chip now has a tick: tap it
+  if it's right. When the last one is confirmed and nothing is missing, the
+  transaction is reviewed by itself.
 
 ## Build 44 · 15 Dec 2026
 - **Dates show the year.** The edit screen always shows it ("Wed, 14 Dec
