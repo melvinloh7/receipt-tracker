@@ -86,6 +86,12 @@ def patch_gradle() -> None:
     if n == 0 and "minSdk = 26" not in text:
         fail("could not set minSdk")
 
+    # Compile against Android 37 (receive_sharing_intent needs it). This only
+    # affects the build; it doesn't change which phones the app runs on.
+    text, n = re.subn(r"compileSdk(?:Version)?\s*=?\s*flutter\.compileSdkVersion", "compileSdk = 37", text)
+    if n == 0 and "compileSdk = 37" not in text:
+        fail("could not set compileSdk")
+
     # Java 17 (required by flutter_local_notifications).
     text = text.replace("VERSION_11", "VERSION_17").replace("JVM_11", "JVM_17")
     text = re.sub(r'jvmTarget\s*=\s*"11"', 'jvmTarget = "17"', text)
