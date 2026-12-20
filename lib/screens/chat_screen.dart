@@ -21,6 +21,9 @@ class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key, this.autofocus = false});
   final bool autofocus;
 
+  /// True while the chat is on screen, so shared photos don't open it twice.
+  static bool isOpen = false;
+
   /// Slides up from the camera.
   static Route<void> route({bool autofocus = false}) => PageRouteBuilder<void>(
         transitionDuration: const Duration(milliseconds: 280),
@@ -51,6 +54,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    ChatScreen.isOpen = true;
     _session.addListener(_onSession);
     _input.addListener(() => _session.setTyping(_input.text.trim().isNotEmpty));
     SettingsStore().categories().then((c) {
@@ -61,6 +65,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    ChatScreen.isOpen = false;
     _session.removeListener(_onSession);
     _session.setTyping(false);
     _input.dispose();

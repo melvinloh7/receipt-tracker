@@ -30,6 +30,21 @@ SERVICE = (
 )
 
 
+# "Share with" from other apps (e.g. a screenshot): images only, one or several.
+SHARE_FILTERS = (
+    '            <intent-filter>\n'
+    '                <action android:name="android.intent.action.SEND" />\n'
+    '                <category android:name="android.intent.category.DEFAULT" />\n'
+    '                <data android:mimeType="image/*" />\n'
+    '            </intent-filter>\n'
+    '            <intent-filter>\n'
+    '                <action android:name="android.intent.action.SEND_MULTIPLE" />\n'
+    '                <category android:name="android.intent.category.DEFAULT" />\n'
+    '                <data android:mimeType="image/*" />\n'
+    '            </intent-filter>\n'
+)
+
+
 def fail(msg: str) -> None:
     print(f"patch_android: {msg}", file=sys.stderr)
     sys.exit(1)
@@ -49,6 +64,11 @@ def patch_manifest() -> None:
             fail("no </application> in manifest")
         text = text.replace("</application>", SERVICE + "    </application>", 1)
     text = text.replace('android:label="receipt_tracker"', 'android:label="Receipts"')
+    if "android.intent.action.SEND" not in text:
+        marker = "</intent-filter>"
+        if marker not in text:
+            fail("no launcher intent-filter in manifest")
+        text = text.replace(marker, marker + "\n" + SHARE_FILTERS.rstrip("\n"), 1)
     MANIFEST.write_text(text)
 
 

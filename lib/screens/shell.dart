@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
 import '../services/camera_service.dart';
 import '../services/chat_session.dart';
@@ -9,6 +12,7 @@ import '../services/receipts.dart';
 import '../services/settings_store.dart';
 import '../ui/theme.dart';
 import 'capture_screen.dart';
+import 'chat_screen.dart';
 import 'spending_screen.dart';
 
 /// Two tabs: Capture (the camera, home) and Spending.
@@ -22,11 +26,20 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   int _tab = 0;
   bool _foreground = true;
+  StreamSubscription<List<SharedMediaFile>>? _shares;
+  final _handled = <String>{};
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // "Share with Receipts" from another app (e.g. a screenshot): while open,
+    // and when the share is what started the app.
+    _shares = ReceiveSharingIntent.instance.getMediaStream().listen(_onShared, onError: (_) {});
+    ReceiveSharingIntent.instance.getInitialMedia().then((files) {
+      _onShared(files);
+      ReceiveSharingIntent.instance.reset();
+    }).catchError((_) {});
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _catchUp();
       _refreshCategories();
@@ -36,6 +49,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _shares?.cancel();
     super.dispose();
   }
 
@@ -67,6 +81,25 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         setState(() => _foreground = false);
         CameraService.instance.stop();
       }
+    }
+  }
+
+  /// Shared images go into the chat like gallery picks (no frame crop) and
+  /// start reading.
+  void _onShared(List<SharedMediaFile> files) {
+    // The same share can arrive twice on a cold start (stream and initial).
+    final images = files
+        .where((f) => f.type == SharedMediaType.image && f.path.isNotEmpty && _handled.add(f.path))
+        .toList();
+    if (images.isEmpty || !mounted) return;
+    for (final f in images) {
+      ChatSession.instance.addPhoto(f.path, fromGallery: true);
+    }
+    _go(0);
+    if (!ChatScreen.isOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !ChatScreen.isOpen) Navigator.of(context).push(ChatScreen.route());
+      });
     }
   }
 

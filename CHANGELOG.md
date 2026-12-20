@@ -4,8 +4,15 @@ What changed in each build of the Receipts app. The newest is at the top.
 Download any build from the repo's Releases page and install it over the
 current app; your data stays.
 
-Builds not listed (3–6, 13, 15, 17, 19, 30, 31, 33, 35, 36, 38, 40, 41, 43, 45) were repeat, failed or test builds
+Builds not listed (3–6, 13, 15, 17, 19, 30, 31, 33, 35, 36, 38, 40, 41, 43, 45, 47) were repeat, failed or test builds
 with no release of their own.
+
+## Build 48 · 20 Dec 2026
+- **Share to Receipts.** Take a screenshot (or pick any image in another app),
+  tap Share, and choose Receipts. The image goes into the chat like a gallery
+  pick (no frame crop) and starts reading, so it lands in Spending like any
+  other receipt. Sharing several images at once adds each one. Works whether
+  the app is open or closed.
 
 ## Build 46 · 18 Dec 2026
 - **Review in the chat.** A card that needs checking now has a **Reviewed**
